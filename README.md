@@ -39,6 +39,18 @@ npx buddy-reroll@latest --list --season winter
 
 **Compatibility.** Winter supports native Claude Code **2.1.347 and 2.1.348**. Both were tested on Apple Silicon macOS. Other platforms are unverified. [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
+## Updating
+
+`npx buddy-reroll@latest` and `bunx --bun buddy-reroll@latest` request the current npm release. For a global installation, use the package manager that installed it. The CLI has no `update` subcommand.
+
+| Installed with | Update command |
+|---|---|
+| npm | `npm install -g buddy-reroll@latest` |
+| Bun | `bun add -g buddy-reroll@latest` |
+| pnpm | `pnpm add -g buddy-reroll@latest` |
+
+Check `buddy-reroll --version`. If it still shows an older version, run `type -a buddy-reroll` in Bash or Zsh to see which installation comes first on your PATH.
+
 ## Winter · export a local copy
 
 Preview a legendary shiny arctic fox without writing a file.
@@ -111,6 +123,8 @@ bun run verify
 ```
 
 Verification runs unit tests, Node and Bun CLI checks with temporary profiles, and a dry run of npm packaging. The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
+
+Starting with 0.4.1, GitHub Actions publishes through npm trusted publishing. The release workflow compares the public tarball with the tagged checkout, verifies npm signatures and checks the source commit in the provenance statement. To repeat the check from a release checkout, run `bash scripts/verify-publish.sh` with Node 24, npm 11.19.1, curl and jq.
 
 ## License
 
