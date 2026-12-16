@@ -1,7 +1,7 @@
 {
   "name": "buddy-reroll",
   "version": "0.3.8",
-  "description": "Reroll your Claude Code buddy companion to any species/rarity/eye/hat/shiny combo",
+  "description": "Preview and reroll local April and Winter 2026 Claude Code buddies",
   "type": "module",
   "bin": {
     "buddy-reroll": "index.js"
@@ -10,24 +10,25 @@
     "test": "bun test lib/",
     "help": "bun run index.js --help",
     "list": "bun run index.js --list",
-    "verify:runtime": "bun run scripts/verify-runtime.js",
+    "verify:runtime": "bun run scripts/verify-runtime.js && node scripts/verify-runtime.js",
     "verify": "bun run test && bun run help && bun run list && bun run verify:runtime && npm pack --dry-run"
   },
   "files": [
     "index.js",
-    "lib",
-    "scripts",
+    "lib/*.js",
+    "!lib/*.test.js",
+    "scripts/worker.js",
     "ui.jsx",
     "ui-fallback.js",
     "sprites.js"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^20.12.0 || ^21.7.0 || ^22.13.0 || >=23.5.0"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/grayashh/buddy-reroll"
+    "url": "git+https://github.com/grayashh/buddy-reroll.git"
   },
   "keywords": [
     "claude",

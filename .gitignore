@@ -1,3 +1,4 @@
 node_modules
-bun.lock
 .npmrc
+/claude-buddy
+/claude-buddy.exe

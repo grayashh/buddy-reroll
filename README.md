@@ -1,121 +1,116 @@
 # buddy-reroll
 
+Pick a companion for Claude Code’s `/buddy` terminal picker. Choose a species, rarity, eyes, hat, shiny status and stats, or leave any of them to chance.
+
+[![npm](https://img.shields.io/npm/v/buddy-reroll)](https://www.npmjs.com/package/buddy-reroll)
+[![CI](https://github.com/grayashh/buddy-reroll/actions/workflows/ci.yml/badge.svg)](https://github.com/grayashh/buddy-reroll/actions/workflows/ci.yml)
+
+| Season | Available buddies | What changes | Undo |
+|---|---|---|---|
+| **Winter 2026** | 26 species, including arctic fox, snowy owl and yeti | Creates a separate Claude Code executable | Launch your original `claude` |
+| **April 2026** | 18 species, including dragon, cat and capybara | Updates the saved seed of a migrated buddy | Run `npx buddy-reroll@latest --restore` |
+
+This unofficial tool works locally. It leaves your installed Claude executable, web and desktop buddies, and account eligibility unchanged.
+
 > [!IMPORTANT]
-> **This project is no longer maintained.**
-> As of Claude Code v2.1.97, the `/buddy` command has been removed.
-> Meet your buddy in [Notch](https://github.com/talkvalue/Buddi) instead — a new home for buddies.
+> **Upgrading from 0.3.x?** Run `npx buddy-reroll@latest --unhook` before starting Claude Code. The old startup hook can modify both seasons in your installed executable. Keep your `.buddy-reroll.json` if you want to recover your April buddy.
 
----
+## Quick start
 
-Pick the perfect [Claude Code](https://docs.anthropic.com/en/docs/claude-code) `/buddy` companion — any species, rarity, eye, hat, shiny, and stat combination you want.
+1. In Claude Code, enable `/tui fullscreen`, open `/buddy` and hatch Winter. April appears if Claude Code migrated an earlier companion.
+2. Close Claude Code before saving an April roll.
+3. Start the interactive picker with either command. No global installation is needed.
 
-<img width="1390" height="1010" alt="buddy-reroll screenshot" src="https://github.com/user-attachments/assets/0786f4b8-35e2-4433-90af-25a0d9ebe1a9" />
-
-<p align="center" width="100%">
-<video src="https://github.com/user-attachments/assets/5de52c98-ce3c-428f-bd2d-7f208e1a6d38" width="80%" controls></video>
-</p>
-
-## Install
-
-```bash
-# Bun (recommended)
-bunx buddy-reroll
-
-# npm
-npx buddy-reroll
+```sh
+npx buddy-reroll@latest
 ```
 
-Bun is faster, but Node.js >= 20 produces identical results — no Bun required.
+```sh
+bunx --bun buddy-reroll@latest
+```
 
-## Usage
+Use Node.js 24 or Bun. For a read-only first look, try these commands.
 
-```bash
-# Interactive — pick your buddy step by step
-buddy-reroll
+```sh
+npx buddy-reroll@latest --doctor
+npx buddy-reroll@latest --current
+npx buddy-reroll@latest --list --season winter
+```
 
-# Know what you want? Go direct
-buddy-reroll --species dragon --rarity legendary --eye ✦ --hat propeller --shiny
+**Compatibility.** Winter supports native Claude Code **2.1.347 and 2.1.348**. Both were tested on Apple Silicon macOS. Other platforms are unverified. [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
-# Just pick a few things, leave the rest to chance
-buddy-reroll --species cat --rarity epic
+## Winter · export a local copy
 
-# Choose your buddy's strengths
-buddy-reroll --peak WISDOM --dump CHAOS
+Preview a legendary shiny arctic fox without writing a file.
 
-# See what's available
-buddy-reroll --list
+```sh
+npx buddy-reroll@latest --season winter --species arctic-fox --rarity legendary --shiny --dry-run
+```
 
-# Check your current buddy
-buddy-reroll --current
+To save a roll, choose a **new path** in a private directory. The copy takes about 310 MiB on the tested builds. It loses the vendor signature. On macOS, buddy-reroll signs the copy locally with `codesign` and verifies it. Use a trusted source executable and keep the copy private.
 
-# Keep your buddy after Claude updates
-buddy-reroll --hook
+```sh
+npx buddy-reroll@latest --season winter --species arctic-fox --rarity legendary --shiny --output ./claude-buddy
+./claude-buddy
+```
 
-# Stop keeping after updates
-buddy-reroll --unhook
+Open `/buddy` in that copy and select Winter. Launch the original `claude` to switch back. Each search rolls unspecified traits again. If your current buddy already matches, the tool leaves it alone and skips the export.
 
-# Something wrong? Check your setup
-buddy-reroll --doctor
+The copy is specific to the source version. After a Claude Code update, check compatibility with `--doctor` before making a new copy. Inspect an existing copy with the following command.
 
-# Undo everything
-buddy-reroll --restore
+```sh
+CLAUDE_BINARY_PATH=./claude-buddy npx buddy-reroll@latest --current --season winter
+```
+
+## April · save or restore a buddy
+
+To recover a 0.3.x buddy, use the original account and its saved `.buddy-reroll.json`. Check the preview before importing. The import reproduces the legacy Bun/wyhash roll. Older Node/FNV rolls can differ.
+
+```sh
+npx buddy-reroll@latest --from-legacy --dry-run
+npx buddy-reroll@latest --from-legacy
+```
+
+Or pick a new buddy. For example, this command gives a shiny dragon a crown.
+
+```sh
+npx buddy-reroll@latest --season april --species dragon --rarity legendary --eye ✦ --hat crown --shiny
+```
+
+Restart Claude Code and select April in `/buddy`. Only the signed-in account’s `april.seed` changes. The first seed is backed up in `.buddy-reroll-april-<account>.json` beside `cc-plugin-buddy/buddies.json`. To restore that seed, close Claude Code and run the following command.
+
+```sh
+npx buddy-reroll@latest --restore
 ```
 
 ## Options
 
-| Flag | Values |
+| Flag | Effect |
 |---|---|
-| `--species` | duck, goose, blob, cat, dragon, octopus, owl, penguin, turtle, snail, ghost, axolotl, capybara, cactus, robot, rabbit, mushroom, chonk |
-| `--rarity` | common, uncommon, rare, epic, legendary |
-| `--eye` | `·` `✦` `×` `◉` `@` `°` |
-| `--hat` | none, crown, tophat, propeller, halo, wizard, beanie, tinyduck |
-| `--shiny` | `--shiny` / `--no-shiny` |
-| `--peak` | Best stat — DEBUGGING, PATIENCE, CHAOS, WISDOM, SNARK |
-| `--dump` | Weakest stat (can't match `--peak`) |
-| `--list` | See all options |
-| `--current` | Show your current buddy |
-| `--restore` | Undo changes and go back to default |
-| `--doctor` | Check if everything is set up right |
-| `--hook` | Keep your buddy after Claude Code updates |
-| `--unhook` | Stop keeping after updates |
-| `--version`, `-v` | Print version |
+| `--season winter`, `--season april` | Choose a season. Direct searches default to the active one. |
+| `--current`, `--list` | Show your buddies or the available options. Both accept `--season`. |
+| `--species`, `--eye`, `--hat` | Pick from the seasonal list. Multiword species accept hyphens or quoted spaces. |
+| `--rarity` | Choose common, uncommon, rare, epic or legendary. Common buddies cannot wear hats. |
+| `--shiny`, `--no-shiny` | Require or exclude shiny buddies. |
+| `--peak`, `--dump` | Choose distinct highest and lowest stats from DEBUGGING, PATIENCE, CHAOS, WISDOM and SNARK. |
+| `--dry-run` | Preview without writing. The terminal art approximates the in-app sprites. |
+| `--output <new file>` | Export a separate Winter executable. Existing paths are never overwritten. |
+| `--from-legacy`, `--restore` | Import an old April roll or restore the first backed-up April seed. |
+| `--doctor`, `--unhook` | Diagnose your setup or remove the 0.3.x startup command. |
 
-## Keeping your buddy
+If `--doctor` reports an old binary patch, use a fresh official install to get stock rolls. The tool leaves old executable backups untouched. Automatic patching is retired and `--apply-hook` is inert.
 
-Claude Code updates can reset your companion. `--hook` tells Claude to automatically restore your buddy every time it starts up.
+Set `CLAUDE_CONFIG_DIR` to select a separate Claude profile or `CLAUDE_BINARY_PATH` to choose the Winter source executable.
 
-```bash
-buddy-reroll --hook    # set it up once
-buddy-reroll --unhook  # remove whenever you want
+## Development
+
+```sh
+bun install --frozen-lockfile
+bun index.js --help
+bun run verify
 ```
 
-## How fast is it?
-
-buddy-reroll uses all your CPU cores (up to 8) to find the right companion. Both runtimes use the same wyhash algorithm as Claude Code, so your buddy will always match `/buddy` exactly.
-
-| Runtime | Speed | Hash |
-|---|---|---|
-| Bun | Faster (native `Bun.hash`) | wyhash ✓ |
-| Node.js >= 20 | Slightly slower (pure JS) | wyhash ✓ |
-
-## Requirements
-
-- Node.js >= 20 or [Bun](https://bun.sh)
-- Claude Code
-
-## Troubleshooting
-
-```bash
-buddy-reroll --doctor
-```
-
-This checks your setup — where Claude is installed, whether buddy-reroll can write to it, and what to do next if something's off.
-
-If Claude was installed system-wide and isn't writable, you can point to a different location:
-
-```bash
-CLAUDE_BINARY_PATH=/path/to/claude buddy-reroll --doctor
-```
+Verification runs unit tests, Node and Bun CLI checks with temporary profiles, and a dry run of npm packaging. The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
 
 ## License
 

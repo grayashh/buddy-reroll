@@ -24,6 +24,12 @@ export const HAT_LINES = {
   halo: "   (   )    ",
   wizard: "    /^\\     ",
   beanie: "   (___)    ",
+  earmuffs: "  (o)---(o) ",
+  ushanka: "  [#####]   ",
+  snowpile: "   .oOo.    ",
+  goggles: "   [o]-[o]  ",
+  mug: "    [_]o    ",
+  tinypenguin: "    (v)     ",
   tinyduck: "    ,>      ",
 };
 
@@ -119,6 +125,39 @@ export const BODIES = {
     ["            ", "  /\\    /\\  ", " ( {E}    {E} ) ", " (   ..   ) ", "  `------´~ "],
   ],
 };
+
+// Compact terminal previews. The built-in picker draws its own animations.
+const winter = {
+  "arctic-hare": ["  (V)  ", " ({E}.{E}) ", " ( u )o", "  U U  "],
+  moose: ["\\|/ \\|/", " (v v) ", " ({E} {E}) ", "  (oo) "],
+  "arctic-fox": [" /\\ /\\ ", "({E} ^ {E})", " \\ v /~", "  > <  "],
+  "snowy-owl": [" .---. ", "({E})v({E})", "/ ::: \\", "  W W  "],
+  stoat: [" n_n   ", "({E}.{E})  ", " /  \\__", " U--U ~"],
+  "seal-pup": ["  ___  ", " ({E} {E}) ", " / w \\_", "(_)_(_)>"],
+  lynx: [" /V V\\ ", "<{E} . {E}>", " \\ w / ", "  ---  "],
+  robin: ["  .-.  ", " <{E}  ) ", " (o /)>", "  ^ ^  "],
+  "polar-bear": ["o-----o", "( {E} {E} )", " ( o ) ", " U---U "],
+  mammoth: [" .---. ", "({E}   {E})", "  J V  ", " M---M "],
+  husky: [" /\\_/\\ ", "({E} v {E})", " / Y \\~", " U---U "],
+  yak: ["(_____)","|{E} w {E}|", "|(oo) |", " w---w "],
+  squirrel: [" /_\\ ()", "({E}.{E}) |", " (u )/ ", "  U U  "],
+  yeti: [" /~~~\\ ", "| {E} {E} |", " ( v ) ", " m---m "],
+  "snow-goose": ["  .-.  ", " <{E} |  ", "  | _\\>", "  ^ ^  "],
+  otter: [" o---o ", "({E} o {E})", " (u u)~", "  U U  "],
+  "mountain-goat": [" /| |\\ ", " (   ) ", " ({E} {E}) ", "  \\v/  "],
+  cuppa: ["  ~ ~  ", " _____ ", "|{E}   {E}|)", " \\___/ "],
+  kettle: ["  ___  ", " / ^ \\ ", "<{E}   {E})", " \\___/ "],
+  "snow-globe": [" .---. ", "(* . *)", "({E} ^ {E})", "[=====]"],
+  igloo: ["  ___  ", " /_._\\ ", "/{E}_∩_{E}\\", "-------"],
+  radiator: [" _____ ", "||{E} {E}||", "||===||", " U   U "],
+  snowman: ["  ___  ", " ({E}>{E}) ", "-( : )-", " (___) "],
+  snowball: ["  ___  ", " /{E} {E}\\ ", "(  w  )", " '---' "],
+  pebble: ["       ", "  ___  ", " /{E} {E}\\ ", " '---' "],
+};
+
+for (const [species, rows] of Object.entries(winter)) {
+  BODIES[species] = [["", ...rows.map(row => "  " + row)]];
+}
 
 export function renderSprite(bones, frame = 0) {
   const frames = BODIES[bones.species];

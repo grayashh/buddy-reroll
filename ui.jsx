@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { render, Box, Text, useApp, useInput } from "ink";
 import { renderSprite, RARITY_STARS, RARITY_COLORS } from "./sprites.js";
-import { existsSync, copyFileSync } from "fs";
+import { formatProgress } from "./lib/estimator.js";
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 function Spinner({ label }) {
@@ -53,8 +53,8 @@ function ListSelect({ label, options, defaultValue, onChange, onSubmit, onBack, 
   );
 }
 
-function ConfirmSelect({ label, onConfirm, onCancel, onBack, isActive }) {
-  const [idx, setIdx] = useState(0);
+function ConfirmSelect({ label, onConfirm, onCancel, onBack, isActive, initial = true }) {
+  const [idx, setIdx] = useState(initial ? 0 : 1);
   const options = [
     { label: "Yes", value: true },
     { label: "No", value: false },
@@ -133,7 +133,6 @@ function ExitOnKey({ isActive, children }) {
     if (exiting.current) return;
     exiting.current = true;
     exit();
-    setTimeout(() => process.exit(0), 200);
   }, [exit]);
 
   useInput(() => doExit(), { isActive });
@@ -189,52 +188,29 @@ function SpeciesStep({ speciesList, current, onChange, onSubmit, onBack, isActiv
   );
 }
 
-function SearchStep({ userId, target, bruteForce, onFound, onFail, isActive }) {
+function SearchStep({ search, target, onFound, onFail }) {
   const [progress, setProgress] = useState("");
-  const abortRef = useRef(null);
-  const hasStarted = useRef(false);
   const { exit } = useApp();
+  const controller = useRef(null);
 
   useInput((input, key) => {
     if (key.escape) {
-      if (abortRef.current) abortRef.current.abort();
+      controller.current?.abort();
       exit();
-      setTimeout(() => process.exit(0), 200);
     }
-  }, { isActive });
+  });
 
   useEffect(() => {
-    if (hasStarted.current) return;
-    hasStarted.current = true;
     const ac = new AbortController();
-    abortRef.current = ac;
-    (async () => {
-      let found;
-      try {
-        found = await bruteForce(userId, target, (attempts, elapsed, expected, workers) => {
-          if (!ac.signal.aborted) {
-            const elapsedSec = elapsed / 1000;
-            const rate = attempts / elapsedSec;
-            const rateStr = rate >= 1e6 ? `${(rate / 1e6).toFixed(1)}M/s` : `${(rate / 1e3).toFixed(1)}k/s`;
-            const fmtTime = (s) => s < 60 ? `${Math.round(s)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
-            if (attempts >= expected) {
-              setProgress(`Still searching... ${fmtTime(elapsedSec)} | ${rateStr} | taking longer than usual`);
-            } else {
-              const remaining = (expected - attempts) / rate;
-              setProgress(`Searching... ${fmtTime(elapsedSec)} | ${rateStr} | ~${fmtTime(remaining)} left`);
-            }
-          }
-        }, ac.signal);
-      } catch {
-        if (!ac.signal.aborted) onFail();
-        return;
-      }
-      if (ac.signal.aborted) return;
-      if (found) onFound(found);
-      else onFail();
-    })();
+    controller.current = ac;
+    search(target, (...args) => {
+      if (!ac.signal.aborted) setProgress(formatProgress(...args));
+    }, ac.signal).then(
+      found => { if (!ac.signal.aborted) onFound(found); },
+      error => { if (!ac.signal.aborted) onFail(error); },
+    );
     return () => ac.abort();
-  }, [bruteForce, userId, target, onFound, onFail]);
+  }, [search, target, onFound, onFail]);
 
   return (
     <Box flexDirection="column">
@@ -244,321 +220,116 @@ function SearchStep({ userId, target, bruteForce, onFound, onFail, isActive }) {
   );
 }
 
-function DoneStep({ messages, isActive }) {
-  const hasErrors = messages.some((msg) => msg.type === "error");
-
-  return (
-    <ExitOnKey isActive={isActive}>
-      <Box flexDirection="column">
-        {messages.map((msg) => (
-          <Text key={`${msg.type}-${msg.text}`} color={msg.type === "error" ? "red" : "green"}>
-            {msg.type === "error" ? "✗ " : "✓ "}{msg.text}
-          </Text>
-        ))}
-        <Box marginTop={1}>
-          <Text bold>
-            {hasErrors
-              ? "Something went wrong — check the issue above and try again."
-              : "All set! Your buddy will stick around even after updates. Restart Claude Code and say /buddy!"}
-          </Text>
-        </Box>
-        <KeyHint>Press any key to exit</KeyHint>
-      </Box>
-    </ExitOnKey>
-  );
-}
-
-const STEP_ORDER = ["action", "species", "rarity", "eye", "hat", "shiny", "peak", "dump", "confirm"];
-
-function getPrevStep(current, rarity, peak) {
-  const idx = STEP_ORDER.indexOf(current);
-  if (idx <= 0) return null;
-  let prev = STEP_ORDER[idx - 1];
-  if (prev === "hat" && rarity === "common") prev = "eye";
-  if (prev === "dump" && !peak) prev = "peak";
-  return prev;
-}
-
 function App({ opts }) {
   const { exit } = useApp();
-  const {
-    currentRoll, currentSalt, binaryPath, configPath, userId,
-    bruteForce, patchBinary, resignBinary, clearCompanion, getPatchability, isClaudeRunning,
-    rollFrom, matches, SPECIES, RARITIES, RARITY_LABELS, EYES, HATS, STAT_NAMES,
-    storeSalt, installHook,
-  } = opts;
-
+  const { currentRoll, table, notice, search, apply, matches, restore, dryRun, RARITIES, RARITY_LABELS, STAT_NAMES } = opts;
   const [step, setStep] = useState("action");
-  const [species, setSpecies] = useState(currentRoll.species);
-  const [rarity, setRarity] = useState(currentRoll.rarity);
-  const [eye, setEye] = useState(currentRoll.eye);
-  const [hat, setHat] = useState(currentRoll.hat);
-  const [shiny, setShiny] = useState(currentRoll.shiny);
-  const [peak, setPeak] = useState(null);
-  const [dump, setDump] = useState(null);
+  const [draft, setDraft] = useState(() => {
+    const { species, rarity, eye, hat, shiny } = currentRoll;
+    return { species, rarity, eye, hat, shiny };
+  });
   const [found, setFound] = useState(null);
-  const [doneMessages, setDoneMessages] = useState([]);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(false);
+  const update = (fields) => setDraft(previous => ({ ...previous, ...fields }));
+  const done = useCallback((text, failure = false) => {
+    setMessage(text);
+    setError(failure);
+    if (failure) process.exitCode = 1;
+    setStep("done");
+  }, []);
+  const fail = useCallback(err => done(err.message, true), [done]);
+  const showResult = useCallback(result => {
+    setFound(result);
+    if (dryRun) done("Preview only. Nothing saved.");
+    else setStep("result");
+  }, [done, dryRun]);
 
-  const showStats = step === "showCurrent" || step === "result" || step === "done";
-  const displayRoll = found ? found.result : { species, rarity, eye, hat, shiny, stats: currentRoll.stats };
-  const effectiveHat = rarity === "common" ? "none" : hat;
-  const buildTarget = (s = shiny) => {
-    const t = { species, rarity, eye, hat: effectiveHat, shiny: s };
-    if (peak) t.peak = peak;
-    if (dump) t.dump = dump;
-    return t;
+  const showCurrent = ["action", "showCurrent", "restore"].includes(step) || (step === "done" && (error || !found));
+  const display = showCurrent ? currentRoll : found?.result ?? draft;
+  const steps = ["action", "species", "rarity", "eye", ...(draft.rarity === "common" ? [] : ["hat"]), "shiny", "peak", "dump", "confirm"];
+  const back = () => setStep(steps[steps.indexOf(step) - 1]);
+  const choices = {
+    rarity: RARITIES, eye: table.eyes, hat: table.hats,
+    peak: ["any", ...STAT_NAMES], dump: ["any", ...STAT_NAMES.filter(s => s !== draft.peak)],
   };
-
-  const goBack = (toStep) => {
-    const prev = toStep || getPrevStep(step, rarity, peak);
-    if (prev) setStep(prev);
-    else exit();
+  const labels = { rarity: "Rarity", eye: "Eye", hat: "Hat", peak: "Best at", dump: "Worst at" };
+  const changeChoice = value => {
+    if (step === "rarity" && value === "common") update({ rarity: value, hat: "none" });
+    else if (step === "peak") {
+      const { peak, dump, ...rest } = draft;
+      setDraft(value === "any" ? rest : { ...rest, peak: value });
+    } else if (step === "dump" && value === "any") {
+      const { dump, ...rest } = draft;
+      setDraft(rest);
+    } else update({ [step]: value });
   };
 
   return (
     <Box flexDirection="column" padding={1}>
-      <Text bold dimColor>buddy-reroll</Text>
-
-      <PreviewCard
-        species={displayRoll.species}
-        rarity={displayRoll.rarity}
-        eye={displayRoll.eye}
-        hat={displayRoll.hat}
-        shiny={displayRoll.shiny}
-        stats={showStats ? displayRoll.stats : null}
-      />
-
-      <Box marginTop={1}>
+      <Text bold>buddy-reroll · {table.label}</Text>
+      <PreviewCard {...display} stats={showCurrent || found ? display.stats : null} />
+      <Box marginTop={1} flexDirection="column">
         {step === "action" && (
-          <ListSelect
-            label="What would you like to do?"
-            options={[
-              { label: "Reroll companion", value: "reroll" },
-              { label: "Restore original", value: "restore" },
-              { label: "Show current", value: "current" },
-            ]}
-            isActive={step === "action"}
-            onSubmit={(action) => {
-              if (action === "current") {
-                setStep("showCurrent");
-              } else if (action === "restore") {
-                const patchability = getPatchability(binaryPath);
-                if (!patchability.ok) {
-                  setDoneMessages([{ type: "error", text: patchability.message }]);
-                  setStep("done");
-                  return;
-                }
-
-                const { backupPath } = patchability;
-                if (!existsSync(backupPath)) {
-                  setDoneMessages([{ type: "info", text: "No backup found — nothing to undo." }]);
-                  setStep("done");
-                  return;
-                }
-
-                try {
-                  copyFileSync(backupPath, binaryPath);
-                  resignBinary(binaryPath);
-                  clearCompanion(configPath);
-                  setDoneMessages([{ type: "success", text: "Restored! Restart Claude Code and say /buddy to see your original friend." }]);
-                } catch (err) {
-                  setDoneMessages([{ type: "error", text: err.message }]);
-                }
-
-                setStep("done");
-              } else {
-                setStep("species");
-              }
-            }}
-          />
+          <ListSelect label="What would you like to do?" options={[
+            { label: "Reroll companion", value: "species" },
+            { label: "Show current", value: "showCurrent" },
+            ...(restore ? [{ label: "Restore original April seed", value: "restore" }] : []),
+          ]} onSubmit={setStep} />
         )}
-
-        {step === "showCurrent" && (
-          <ShowCurrentStep isActive={step === "showCurrent"} />
-        )}
-
-        {step === "species" && (
-          <SpeciesStep
-            speciesList={SPECIES}
-            current={species}
-            onChange={setSpecies}
-            onSubmit={() => setStep("rarity")}
-            onBack={() => goBack("action")}
-            isActive={step === "species"}
-          />
-        )}
-
-        {step === "rarity" && (
-          <ListSelect
-            label="Rarity"
-            options={RARITIES.map((r) => ({ label: RARITY_LABELS[r], value: r }))}
-            defaultValue={rarity}
-            onChange={(r) => {
-              setRarity(r);
-              if (r === "common") setHat("none");
-            }}
-            onSubmit={() => setStep("eye")}
-            onBack={() => goBack()}
-            isActive={step === "rarity"}
-          />
-        )}
-
-        {step === "eye" && (
-          <ListSelect
-            label="Eye"
-            options={EYES.map((e) => ({ label: e, value: e }))}
-            defaultValue={eye}
-            onChange={setEye}
-            onSubmit={() => setStep(rarity === "common" ? "shiny" : "hat")}
-            onBack={() => goBack()}
-            isActive={step === "eye"}
-          />
-        )}
-
-        {step === "hat" && (
-          <ListSelect
-            label="Hat"
-            options={HATS.map((h) => ({ label: h, value: h }))}
-            defaultValue={hat === "none" ? "crown" : hat}
-            onChange={setHat}
-            onSubmit={() => setStep("shiny")}
-            onBack={() => goBack()}
-            isActive={step === "hat"}
-          />
-        )}
-
-        {step === "shiny" && (
-          <ConfirmSelect
-            label="Shiny?"
-            isActive={step === "shiny"}
+        {step === "showCurrent" && <ShowCurrentStep isActive />}
+        {step === "restore" && (
+          <ConfirmSelect label="Restore your original April buddy?" initial={false}
+            onCancel={() => setStep("action")} onBack={() => setStep("action")}
             onConfirm={() => {
-              setShiny(true);
-              setStep("peak");
-            }}
-            onCancel={() => {
-              setShiny(false);
-              setStep("peak");
-            }}
-            onBack={() => goBack()}
-          />
+              try {
+                const saved = restore();
+                setFound(saved);
+                done(saved.message);
+              } catch (err) { fail(err); }
+            }} />
         )}
-
-        {step === "peak" && (
-          <ListSelect
-            label="Best at"
-            options={[
-              { label: "Any (random)", value: "any" },
-              ...(STAT_NAMES || []).map(s => ({ label: s, value: s })),
-            ]}
-            defaultValue="any"
-            onSubmit={(v) => {
-              setPeak(v === "any" ? null : v);
-              if (v === "any") {
-                setStep("confirm");
-              } else {
-                setStep("dump");
-              }
-            }}
-            onBack={() => goBack()}
-            isActive={step === "peak"}
-          />
+        {step === "species" && (
+          <SpeciesStep speciesList={table.species} current={draft.species} isActive
+            onChange={species => update({ species })} onSubmit={() => setStep("rarity")} onBack={back} />
         )}
-
-        {step === "dump" && (
-          <ListSelect
-            label="Worst at"
-            options={[
-              { label: "Any (random)", value: "any" },
-              ...(STAT_NAMES || []).filter(s => s !== peak).map(s => ({ label: s, value: s })),
-            ]}
-            defaultValue="any"
-            onSubmit={(v) => {
-              setDump(v === "any" ? null : v);
-              setStep("confirm");
-            }}
-            onBack={() => goBack()}
-            isActive={step === "dump"}
-          />
+        {choices[step] && (
+          <ListSelect key={step} label={labels[step]} defaultValue={draft[step] ?? "any"}
+            options={choices[step].map(value => ({ value, label: RARITY_LABELS[value] ?? (value === "any" ? "Any" : value) }))}
+            onChange={step === "peak" || step === "dump" ? undefined : changeChoice}
+            onSubmit={value => {
+              changeChoice(value);
+              setStep(steps[steps.indexOf(step) + 1]);
+            }} onBack={back} />
         )}
-
+        {step === "shiny" && (
+          <ConfirmSelect label="Shiny?" initial={draft.shiny} onBack={back}
+            onConfirm={() => { update({ shiny: true }); setStep("peak"); }}
+            onCancel={() => { update({ shiny: false }); setStep("peak"); }} />
+        )}
         {step === "confirm" && (
           <Box flexDirection="column">
-            <Text>Target: <Text bold>{species}</Text> / <Text bold>{rarity}</Text> / eye:{eye} / hat:{effectiveHat}{shiny ? " / shiny" : ""}{peak ? ` / peak:${peak}` : ""}{dump ? ` / dump:${dump}` : ""}</Text>
-            {isClaudeRunning() && <Text color="yellow">⚠ Claude Code appears to be running. Quit it before patching.</Text>}
-            <ConfirmSelect
-              label="Search and apply?"
-              isActive={step === "confirm"}
-              onConfirm={() => {
-                const patchability = getPatchability(binaryPath);
-                if (!patchability.ok) {
-                  setDoneMessages([{ type: "error", text: patchability.message }]);
-                  setStep("done");
-                  return;
-                }
-                setStep("search");
-              }}
-              onCancel={() => exit()}
-              onBack={() => goBack()}
-            />
+            <Text>{Object.entries(draft).map(([name, value]) => name + "=" + value).join(" ")}</Text>
+            <ConfirmSelect label="Search for this buddy?" onBack={back} onCancel={() => exit()}
+              onConfirm={() => matches(currentRoll, draft) ? done("Already matches. Nothing changed.") : setStep("search")} />
           </Box>
         )}
-
-        {step === "search" && (
-          <SearchStep
-            userId={userId}
-            target={buildTarget()}
-            bruteForce={bruteForce}
-            onFound={(f) => { setFound(f); setStep("result"); }}
-            onFail={() => {
-              setDoneMessages([{ type: "error", text: "Couldn't find a match. Try being less picky!" }]);
-              setStep("done");
-            }}
-            isActive={step === "search"}
-          />
-        )}
-
+        {step === "search" && <SearchStep target={draft} search={search} onFound={showResult} onFail={fail} />}
         {step === "result" && (
           <Box flexDirection="column">
-            <Text bold color="green">✓ Found your buddy! ({found.checked.toLocaleString()} tries, {(found.elapsed / 1000).toFixed(1)}s)</Text>
-            <ConfirmSelect
-              label="Apply patch?"
-              isActive={step === "result"}
+            <Text>{notice}</Text>
+            <ConfirmSelect label="Save this result?" onCancel={() => exit()} onBack={() => exit()}
               onConfirm={() => {
-                const patchability = getPatchability(binaryPath);
-                if (!patchability.ok) {
-                  setDoneMessages([{ type: "error", text: patchability.message }]);
-                  setStep("done");
-                  return;
-                }
-
-                const msgs = [];
-                const { backupPath } = patchability;
-
-                try {
-                  if (!existsSync(backupPath)) {
-                    copyFileSync(binaryPath, backupPath);
-                    msgs.push({ type: "success", text: `Saved a backup just in case` });
-                  }
-                  const count = patchBinary(binaryPath, currentSalt, found.salt);
-                  msgs.push({ type: "success", text: "Applied!" });
-                  if (resignBinary(binaryPath)) msgs.push({ type: "success", text: "Re-signed for macOS" });
-                  clearCompanion(configPath);
-                  if (storeSalt) storeSalt(found.salt);
-                  if (installHook) installHook();
-                  msgs.push({ type: "success", text: "Cleaned up old buddy data" });
-                } catch (err) {
-                  msgs.push({ type: "error", text: err.message });
-                }
-
-                setDoneMessages(msgs);
-                setStep("done");
-              }}
-              onCancel={() => exit()}
-            />
+                try { done(apply(found)); } catch (err) { fail(err); }
+              }} />
           </Box>
         )}
-
-        {step === "done" && <DoneStep messages={doneMessages} isActive={step === "done"} />}
+        {step === "done" && (
+          <ExitOnKey isActive>
+            <Text color={error ? "red" : "green"}>{message}</Text>
+            <KeyHint>Press any key to exit</KeyHint>
+          </ExitOnKey>
+        )}
       </Box>
     </Box>
   );

@@ -1,34 +1,90 @@
-#!/usr/bin/env bun
+// Exercise the shipped CLI, including its worker entry point, without ever
+// falling back to the developer's own Claude Code executable or profile.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { WINTER_SALT } from "../lib/winter.js";
 
-import { execFileSync } from "child_process";
-import { fileURLToPath } from "url";
-import { dirname, join } from "path";
-import { formatDoctorReport, getDoctorReport } from "../lib/doctor.js";
+const entry = fileURLToPath(new URL("../index.js", import.meta.url));
+const dir = mkdtempSync(join(tmpdir(), "buddy-cli-"));
+const binary = join(dir, "claude");
+const collection = join(dir, "cc-plugin-buddy", "buddies.json");
+const login = join(dir, ".claude.json");
+const settings = join(dir, "settings.json");
+const account = { hatches: { "winter-2026": {} }, active: "winter-2026", april: { seed: 42, hadCompanion: true } };
+const original = { accounts: { "test-user": account }, hints: { "winter-2026": 3 } };
+const fixture = Buffer.concat([
+  Buffer.from([0x7f, 0x45, 0x4c, 0x46]),
+  Buffer.from("2.1.348 (Claude Code) cc-plugin-buddy buddies.json april-2026 winter-2026 friend-2026-401 " + WINTER_SALT),
+  Buffer.alloc(1_000_001),
+]);
 
-const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const entrypoint = join(rootDir, "index.js");
-
-function log(message) {
-  process.stdout.write(`${message}\n`);
-}
-
-function runCurrentSmokeCheck() {
-  execFileSync("bun", [entrypoint, "--current"], {
-    cwd: rootDir,
-    stdio: "inherit",
+function cli(args, success = true, source = binary) {
+  const result = spawnSync(process.execPath, [entry, ...args], {
+    env: { ...process.env, CLAUDE_CONFIG_DIR: dir, CLAUDE_BINARY_PATH: source, NO_COLOR: "1" },
+    cwd: dir, encoding: "utf8", timeout: 20_000,
   });
+  if (result.error) throw result.error;
+  assert.equal(result.status, success ? 0 : 1, args.join(" ") + "\n" + result.stdout + result.stderr);
+  return result.stdout + result.stderr;
 }
 
-function main() {
-  const report = getDoctorReport();
-  log(formatDoctorReport(report, "Runtime verification"));
+try {
+  mkdirSync(join(dir, "cc-plugin-buddy"));
+  writeFileSync(collection, JSON.stringify(original));
+  writeFileSync(login, JSON.stringify({ oauthAccount: { accountUuid: "test-user" }, companion: { name: "kept" } }));
+  writeFileSync(settings, '{"hooks":{"SessionStart":["npx buddy-reroll --apply-hook"]}}');
+  writeFileSync(join(dir, ".buddy-reroll.json"), JSON.stringify({ salt: "abcdefghijklmno" }));
+  writeFileSync(binary, fixture);
+  writeFileSync(binary + ".backup", "not a trusted backup");
+  const before = [login, settings, collection, binary].map(path => readFileSync(path));
 
-  if (!report.canRunCurrent) {
-    log("  Skipping --current smoke check because Claude Code runtime was not fully discovered on this machine.");
-    process.exit(0);
+  assert.match(cli(["--doctor"]), /Old SessionStart/);
+  assert.match(cli(["--current"]), /turtle.*Winter 2026 \(active\).*snow-globe/s);
+  assert.match(cli(["--no-shiny", "--dry-run"]), /Already matches/);
+  assert.match(cli(["--species", "arctic fox", "--rarity", "legendary", "--no-shiny", "--dry-run"]), /arctic-fox \/ legendary/);
+  assert.match(cli(["--season", "april", "--species", "cat", "--dry-run"]), /cat \//);
+  assert.match(cli(["--from-legacy", "--dry-run"]), /Preview only/);
+  cli(["--apply-hook"]);
+  cli(["--shiny", "--no-shiny"], false);
+  cli(["--shiny=false"], false);
+  cli(["--shniy"], false);
+  cli(["--restore", "--dry-run"], false);
+  cli(["--rarity", "common", "--hat", "earmuffs"], false);
+  cli(["--species", "yeti"], false);
+  cli(["--species", "yeti", "--output", binary], false);
+  cli(["--hook"], false);
+  assert.deepEqual([login, settings, collection, binary].map(path => readFileSync(path)), before);
+  assert.deepEqual(readdirSync(join(dir, "cc-plugin-buddy")), ["buddies.json"]);
+
+  // codesign on macOS needs a real Mach-O. The synthetic copy test runs in Linux CI.
+  if (process.platform === "linux") {
+    const dest = join(dir, "export");
+    cli(["--species", "yeti", "--output", dest]);
+    assert.match(cli(["--current"], true, dest), /yeti \//);
+    const copy = readFileSync(dest);
+    const offset = fixture.indexOf(WINTER_SALT);
+    copy.write(WINTER_SALT, offset);
+    assert.deepEqual(copy, fixture);
   }
 
-  runCurrentSmokeCheck();
+  cli(["--unhook"]);
+  assert.deepEqual(JSON.parse(readFileSync(settings)), {});
+  cli(["--season", "april", "--species", "dragon", "--shiny", "--peak", "wisdom", "--dump", "chaos"]);
+  assert.match(cli(["--current", "--season", "april"]), /dragon.*shiny/s);
+  cli(["--from-legacy"]);
+  cli(["--restore"]);
+  assert.deepEqual(JSON.parse(readFileSync(collection)), original);
+  assert.deepEqual(readFileSync(login), before[0]);
+  assert.deepEqual(readFileSync(binary), fixture);
+  writeFileSync(binary, Buffer.alloc(1_000_001));
+  cli(["--current"], false);
+  assert.deepEqual(readFileSync(binary), Buffer.alloc(1_000_001));
+  assert.equal(readFileSync(binary + ".backup", "utf8"), "not a trusted backup");
+  console.log(`Isolated CLI checks passed on ${process.execPath}`);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
 }
-
-main();
