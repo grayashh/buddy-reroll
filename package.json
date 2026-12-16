@@ -1,6 +1,6 @@
 {
   "name": "buddy-reroll",
-  "version": "0.3.8",
+  "version": "0.4.0",
   "description": "Preview and reroll local April and Winter 2026 Claude Code buddies",
   "type": "module",
   "bin": {

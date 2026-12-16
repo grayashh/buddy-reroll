@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/grayashh/buddy-reroll/compare/v0.3.8...v0.4.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* Automatic binary patching and --hook are retired. Use --unhook to remove the old startup command. Winter exports require a new --output path or an interactive confirmation. --restore now restores the original April seed.
+
+### Features
+
+* restore April and Winter 2026 buddy rerolls ([a7d1fe2](https://github.com/grayashh/buddy-reroll/commit/a7d1fe2b2cc1cddce51471a2a84da851a8ee6e34))
+
 ## [0.3.8](https://github.com/grayashh/buddy-reroll/compare/v0.3.7...v0.3.8) (2026-04-07)
 
 
