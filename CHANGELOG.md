@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/grayashh/buddy-reroll/compare/v0.4.0...v0.4.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **release:** restore npm provenance and verify the published package ([cece2e5](https://github.com/grayashh/buddy-reroll/commit/cece2e51ae1d502de14e92478b1b61c99a0b4cf6))
+
 ## [0.4.0](https://github.com/grayashh/buddy-reroll/compare/v0.3.8...v0.4.0) (2026-12-16)
 
 
