@@ -10,8 +10,9 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 echo '{"private":true}' > package.json
 
-# The package may take a few seconds to reach the public registry.
-curl -fsS --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 \
+# npm can acknowledge a publish minutes before its public processing finishes.
+# Wait for the version endpoint before installing or checking signatures.
+curl -fsS --retry 40 --retry-delay 15 --retry-all-errors --retry-max-time 600 --max-time 15 \
   "https://registry.npmjs.org/buddy-reroll/$version" -o /dev/null
 npm install --ignore-scripts --no-audit --no-fund --prefer-online --save-exact "buddy-reroll@$version"
 if ! jq -e --arg hash "$integrity" '.packages["node_modules/buddy-reroll"].integrity == $hash' package-lock.json; then
