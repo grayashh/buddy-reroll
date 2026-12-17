@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/grayashh/buddy-reroll/compare/v0.4.1...v0.5.0) (2026-12-17)
+
+
+### Features
+
+* add buddy-reroll update for global npm, Bun and pnpm installs ([6e0110f](https://github.com/grayashh/buddy-reroll/commit/6e0110f34fd8dd0b5a3ac39ad03caaa75bea6fd7))
+
 ## [0.4.1](https://github.com/grayashh/buddy-reroll/compare/v0.4.0...v0.4.1) (2026-12-16)
 
 
