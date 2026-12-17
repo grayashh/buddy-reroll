@@ -10,11 +10,18 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 echo '{"private":true}' > package.json
 
-# npm can acknowledge a publish minutes before its public processing finishes.
-# Wait for the version endpoint before installing or checking signatures.
-curl -fsS --retry 40 --retry-delay 15 --retry-all-errors --retry-max-time 600 --max-time 15 \
-  "https://registry.npmjs.org/buddy-reroll/$version" -o /dev/null
-npm install --ignore-scripts --no-audit --no-fund --prefer-online --save-exact "buddy-reroll@$version"
+# npm's version endpoint can go live before the index used by npm install.
+# Retry only missing releases. Integrity and signature failures must surface.
+deadline=$((SECONDS + 600))
+until npm install --ignore-scripts --no-audit --no-fund --prefer-online --save-exact \
+  "buddy-reroll@$version" 2>install.log; do
+  if (( SECONDS >= deadline )) || ! grep -Eq 'code (ETARGET|E404)' install.log; then
+    cat install.log >&2
+    exit 1
+  fi
+  echo "Waiting for buddy-reroll@$version to become installable..."
+  sleep 15
+done
 if ! jq -e --arg hash "$integrity" '.packages["node_modules/buddy-reroll"].integrity == $hash' package-lock.json; then
   echo "npm tarball differs from the release checkout" >&2
   exit 1
