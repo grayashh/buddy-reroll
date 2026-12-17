@@ -33,6 +33,13 @@ function cli(args, success = true, source = binary) {
 }
 
 try {
+  // No Claude profile, executable or network is needed to parse update options.
+  assert.match(cli(["update", "--help"]), /buddy-reroll update/);
+  cli(["update", "--restore"], false);
+  cli(["update", "--species", "dragon"], false);
+  cli(["update", "latest"], false);
+  cli(["updat"], false);
+  assert.deepEqual(readdirSync(dir), []);
   mkdirSync(join(dir, "cc-plugin-buddy"));
   writeFileSync(collection, JSON.stringify(original));
   writeFileSync(login, JSON.stringify({ oauthAccount: { accountUuid: "test-user" }, companion: { name: "kept" } }));

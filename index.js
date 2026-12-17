@@ -17,6 +17,7 @@ const HELP = `
   buddy-reroll — local Claude Code /buddy picker
 
   buddy-reroll                                    Interactive picker
+  buddy-reroll update [--dry-run]                  Update this global CLI or check for updates
   buddy-reroll --current                          Show both hatched buddies
   buddy-reroll --season winter --species yeti --rarity legendary --dry-run
   buddy-reroll --season winter --species yeti --output ./claude-buddy
@@ -105,6 +106,16 @@ function readOptions() {
 }
 
 async function main() {
+  if (process.argv[2] === "update") {
+    const { values } = parseArgs({
+      args: process.argv.slice(3),
+      options: { "dry-run": { type: "boolean" }, help: { type: "boolean", short: "h" } },
+      strict: true, allowPositionals: false,
+    });
+    if (values.help) return console.log("Usage: buddy-reroll update [--dry-run]\nUpdate this global npm, Bun or pnpm installation. Use --dry-run to check only.");
+    const { update } = await import("./lib/update.js");
+    return console.log(await update({ dryRun: values["dry-run"] }));
+  }
   const { args, target } = readOptions();
   if (args.help) return console.log(HELP);
   if (args.version) {

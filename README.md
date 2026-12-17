@@ -41,7 +41,17 @@ npx buddy-reroll@latest --list --season winter
 
 ## Updating
 
-`npx buddy-reroll@latest` and `bunx --bun buddy-reroll@latest` request the current npm release. For a global installation, use the package manager that installed it. The CLI has no `update` subcommand.
+For a global install, check for a new version or install it directly.
+
+```sh
+buddy-reroll update --dry-run
+buddy-reroll update
+buddy-reroll --version
+```
+
+`update` checks the public npm registry and updates the running copy with npm, Bun or pnpm. It skips downgrades and verifies the installed version. It leaves Claude Code, exported Winter copies, buddy settings and project dependencies alone.
+
+**Upgrading from 0.4.1 or earlier?** Those versions predate the command. Run the matching command below once, then use `buddy-reroll update` for future releases.
 
 | Installed with | Update command |
 |---|---|
@@ -49,7 +59,9 @@ npx buddy-reroll@latest --list --season winter
 | Bun | `bun add -g buddy-reroll@latest` |
 | pnpm | `pnpm add -g buddy-reroll@latest` |
 
-Check `buddy-reroll --version`. If it still shows an older version, run `type -a buddy-reroll` in Bash or Zsh to see which installation comes first on your PATH.
+If `buddy-reroll --version` still shows an older version, run `type -a buddy-reroll` in Bash or Zsh to see which installation comes first on your PATH.
+
+Using `npx` or `bunx`? Run `npx buddy-reroll@latest` or `bunx --bun buddy-reroll@latest` each time. No global update is needed.
 
 ## Winter · export a local copy
 
