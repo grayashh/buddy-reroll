@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/grayashh/buddy-reroll/compare/v0.5.1...v0.5.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* show live picker previews and suggest unused Winter export names ([67d207a](https://github.com/grayashh/buddy-reroll/commit/67d207aae1b916aa07514362ac7e7c78750a53ee))
+
 ## [0.5.1](https://github.com/grayashh/buddy-reroll/compare/v0.5.0...v0.5.1) (2026-12-21)
 
 
