@@ -55,6 +55,14 @@ try {
   assert.match(cli(["--current"]), /turtle.*Winter 2026 \(active\).*snow-globe/s);
   assert.match(cli(["--no-shiny", "--dry-run"]), /Already matches/);
   assert.match(cli(["--species", "arctic fox", "--rarity", "legendary", "--no-shiny", "--dry-run"]), /arctic-fox \/ legendary/);
+  const occupied = ["--season", "winter", "--species", "yeti", "--output", "./claude-buddy"];
+  writeFileSync(join(dir, "claude-buddy"), "keep");
+  const beforePreview = readdirSync(dir);
+  assert.match(cli([...occupied, "--dry-run"]), /yeti \/.*DEBUGGING.*Nothing saved/s);
+  assert.match(cli(occupied, false), /Refusing to overwrite .*Try --output .\/claude-buddy-2/);
+  assert.deepEqual(readdirSync(dir), beforePreview);
+  assert.equal(readFileSync(join(dir, "claude-buddy"), "utf8"), "keep");
+  cli(["--season", "april", "--species", "cat", "--dry-run", "--output", "./claude-buddy"], false);
   assert.match(cli(["--season", "april", "--species", "cat", "--dry-run"]), /cat \//);
   assert.match(cli(["--from-legacy", "--dry-run"]), /Preview only/);
   cli(["--apply-hook"]);

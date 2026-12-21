@@ -53,8 +53,10 @@ function ListSelect({ label, options, defaultValue, onChange, onSubmit, onBack, 
   );
 }
 
-function ConfirmSelect({ label, onConfirm, onCancel, onBack, isActive, initial = true }) {
+function ConfirmSelect({ label, onConfirm, onCancel, onBack, onChange, isActive, initial = true }) {
   const [idx, setIdx] = useState(initial ? 0 : 1);
+  // Enter can arrive before Ink replaces the arrow key handler after a render.
+  const selected = useRef(idx);
   const options = [
     { label: "Yes", value: true },
     { label: "No", value: false },
@@ -63,10 +65,13 @@ function ConfirmSelect({ label, onConfirm, onCancel, onBack, isActive, initial =
   useInput((input, key) => {
     if (key.escape && onBack) { onBack(); return; }
     if (key.upArrow || key.downArrow || key.leftArrow || key.rightArrow) {
-      setIdx(idx === 0 ? 1 : 0);
+      const next = selected.current === 0 ? 1 : 0;
+      selected.current = next;
+      setIdx(next);
+      onChange?.(options[next].value);
     }
     if (key.return) {
-      if (options[idx].value) onConfirm();
+      if (options[selected.current].value) onConfirm();
       else onCancel();
     }
   }, { isActive: isActive !== false });
@@ -303,7 +308,7 @@ function App({ opts }) {
             }} onBack={back} />
         )}
         {step === "shiny" && (
-          <ConfirmSelect label="Shiny?" initial={draft.shiny} onBack={back}
+          <ConfirmSelect label="Shiny?" initial={draft.shiny} onChange={shiny => update({ shiny })} onBack={back}
             onConfirm={() => { update({ shiny: true }); setStep("peak"); }}
             onCancel={() => { update({ shiny: false }); setStep("peak"); }} />
         )}

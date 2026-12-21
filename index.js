@@ -10,7 +10,7 @@ import { parallelBruteForce } from "./lib/finder.js";
 import { formatProgress } from "./lib/estimator.js";
 import { removeHook, readStoredSalt } from "./lib/hooks.js";
 import { assertUnchanged, loadProfile, NO_APRIL_SEED, saveApril } from "./lib/storage.js";
-import { checkOutput, exportWinter, inspectWinter } from "./lib/winter.js";
+import { checkOutput, exportWinter, inspectWinter, suggestOutput } from "./lib/winter.js";
 import { wyhash } from "./lib/wyhash.js";
 
 const HELP = `
@@ -29,8 +29,8 @@ const HELP = `
   --eye <char> --hat <name> --shiny / --no-shiny
   --peak <stat> --dump <stat>   ${STAT_NAMES.join(", ")}
 
-  --dry-run                Preview a match without writing
-  --output <new file>      Winter only. Export a separate local executable
+  --dry-run                Preview without writing, even with --output
+  --output <new file>      Winter only. The picker suggests an unused filename
   --from-legacy            Import the old 0.3.x Bun roll into an existing April slot
   --restore                Restore the original April seed from the local backup
   --doctor                 Inspect collection, executable and legacy hook
@@ -98,7 +98,7 @@ function readOptions() {
     throw new Error("Run one command at a time. Use target options only when rerolling.");
   }
   if (args["dry-run"] && commands.length && !args["from-legacy"]) throw new Error("--dry-run is for rerolls and --from-legacy only.");
-  if (args.output !== undefined && (args.season === "april" || args["dry-run"])) throw new Error("--output is for Winter exports only.");
+  if (args.output !== undefined && args.season === "april") throw new Error("--output is for Winter exports only.");
   if (args.season === "winter" && (args.restore || args["from-legacy"])) {
     throw new Error("Winter uses a separate executable. Run your original claude to return to its roll.");
   }
@@ -177,7 +177,7 @@ async function main() {
   validateTarget(target, season);
   const { roll, source } = current(profile, season);
   const table = SEASONS[season];
-  const output = args.output ?? (interactive && source && !dryRun ? (process.platform === "win32" ? "./claude-buddy.exe" : "./claude-buddy") : undefined);
+  const output = interactive && source && !dryRun ? suggestOutput(args.output) : args.output;
   const notice = dryRun ? "Preview only. Nothing will be saved." : source
     ? `Export a modified executable to ${output}. Its signature will change.`
     : "Close Claude Code first. Only your saved April seed will change.";
@@ -193,7 +193,6 @@ async function main() {
   }
   async function search(selection, progress, signal) {
     validateTarget(selection, season);
-    if (source && !dryRun) checkOutput(output);
     return parallelBruteForce(profile.accountId, selection, progress, signal, season);
   }
 

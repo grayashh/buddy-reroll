@@ -29,7 +29,9 @@ npx buddy-reroll@latest
 bunx --bun buddy-reroll@latest
 ```
 
-Use Node.js 24 or Bun. For a read-only first look, try these commands.
+Use Node.js 24 or Bun. In the picker, highlight a species, rarity, eye, hat or shiny option with ↑ and ↓ to preview it. Press Enter to choose. The search shows the rolled stats before you decide whether to save.
+
+For a read-only first look, try these commands.
 
 ```sh
 npx buddy-reroll@latest --doctor
@@ -66,6 +68,14 @@ If `buddy-reroll --version` still shows an older version, run `type -a buddy-rer
 Using `npx` or `bunx`? Run `npx buddy-reroll@latest` or `bunx --bun buddy-reroll@latest` each time. No global update is needed.
 
 ## Winter · export a local copy
+
+Run the picker in preview mode to browse and search without a save prompt.
+
+```sh
+buddy-reroll --season winter --dry-run
+```
+
+In a normal interactive session, the picker suggests `./claude-buddy`, then `./claude-buddy-2`, `./claude-buddy-3` and so on if a file already exists. Check the suggested path before saving and launch the file shown in the success message. On Windows these filenames end in `.exe`.
 
 Preview a legendary shiny arctic fox without writing a file.
 
@@ -121,8 +131,8 @@ npx buddy-reroll@latest --restore
 | `--rarity` | Choose common, uncommon, rare, epic or legendary. Common buddies cannot wear hats. |
 | `--shiny`, `--no-shiny` | Require or exclude shiny buddies. |
 | `--peak`, `--dump` | Choose distinct highest and lowest stats from DEBUGGING, PATIENCE, CHAOS, WISDOM and SNARK. |
-| `--dry-run` | Preview without writing. The terminal art approximates the in-app sprites. |
-| `--output <new file>` | Export a separate Winter executable. Existing paths are never overwritten. |
+| `--dry-run` | Preview without writing, even if a Winter `--output` path already exists. The terminal art approximates the in-app sprites. |
+| `--output <new file>` | Export a separate Winter executable. The picker suggests an unused name. Direct searches reject occupied paths and suggest a new one. |
 | `--from-legacy`, `--restore` | Import an old April roll or restore the first backed-up April seed. |
 | `--doctor`, `--unhook` | Diagnose your setup or remove the 0.3.x startup command. |
 

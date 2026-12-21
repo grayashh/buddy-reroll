@@ -2,3 +2,4 @@ node_modules
 .npmrc
 /claude-buddy
 /claude-buddy.exe
+/claude-buddy-[0-9]*
