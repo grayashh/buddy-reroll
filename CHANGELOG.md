@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* use saved April seeds and support Winter on Claude Code 2.1.351–2.1.353 ([1a8235b](https://github.com/grayashh/buddy-reroll/commit/1a8235bccb8f5a590d5be60a4007bc32677a5795)), closes [#22](https://github.com/grayashh/buddy-reroll/issues/22)
+* use saved April seeds and support Winter on Claude Code 2.1.351–2.1.353 ([1a8235b](https://github.com/grayashh/buddy-reroll/commit/1a8235bccb8f5a590d5be60a4007bc32677a5795)), see [#22](https://github.com/grayashh/buddy-reroll/issues/22)
 
 ## [0.5.0](https://github.com/grayashh/buddy-reroll/compare/v0.4.1...v0.5.0) (2026-12-17)
 
