@@ -8,7 +8,7 @@ Pick a companion for Claude Code’s `/buddy` terminal picker. Choose a species,
 | Season | Available buddies | What changes | Undo |
 |---|---|---|---|
 | **Winter 2026** | 26 species, including arctic fox, snowy owl and yeti | Creates a separate Claude Code executable | Launch your original `claude` |
-| **April 2026** | 18 species, including dragon, cat and capybara | Updates the saved seed of a migrated buddy | Run `npx buddy-reroll@latest --restore` |
+| **April 2026** | 18 species, including dragon, cat and capybara | Updates an existing April seed | Run `npx buddy-reroll@latest --restore` |
 
 This unofficial tool works locally. It leaves your installed Claude executable, web and desktop buddies, and account eligibility unchanged.
 
@@ -17,7 +17,7 @@ This unofficial tool works locally. It leaves your installed Claude executable, 
 
 ## Quick start
 
-1. In Claude Code, enable `/tui fullscreen`, open `/buddy` and hatch Winter. April appears if Claude Code migrated an earlier companion.
+1. In Claude Code, enable `/tui fullscreen` and open `/buddy`. Hatch Winter to use Winter, or select April if it appears.
 2. Close Claude Code before saving an April roll.
 3. Start the interactive picker with either command. No global installation is needed.
 
@@ -37,7 +37,9 @@ npx buddy-reroll@latest --current
 npx buddy-reroll@latest --list --season winter
 ```
 
-**Compatibility.** Winter supports native Claude Code **2.1.347 and 2.1.348**. Both were tested on Apple Silicon macOS. Other platforms are unverified. [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
+**Winter compatibility** covers native Claude Code **2.1.347, 2.1.348, 2.1.351, 2.1.352 and 2.1.353**. All five builds were tested on Apple Silicon macOS. The Linux x64 check covers 2.1.352. The signed-in picker was tested on macOS with 2.1.347 and 2.1.348.
+
+[Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
 ## Updating
 
@@ -88,6 +90,8 @@ CLAUDE_BINARY_PATH=./claude-buddy npx buddy-reroll@latest --current --season win
 
 ## April · save or restore a buddy
 
+Run `npx buddy-reroll@latest --current --season april` to check the saved card. April works with a valid `april.seed` even when `hadCompanion` is `false` and only Winter appears in `hatches`. Leave that flag alone. The tool preserves your active season and never creates a missing April seed.
+
 To recover a 0.3.x buddy, use the original account and its saved `.buddy-reroll.json`. Check the preview before importing. The import reproduces the legacy Bun/wyhash roll. Older Node/FNV rolls can differ.
 
 ```sh
@@ -135,6 +139,8 @@ bun run verify
 ```
 
 Verification runs unit tests, Node and Bun CLI checks with temporary profiles, and a dry run of npm packaging. The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
+
+Running the CI workflow manually also tests the [Linux x64 report](https://github.com/grayashh/buddy-reroll/issues/22) against the official Claude Code 2.1.352 package. It uses a temporary profile to check April preview, save and restore, then exports a Winter copy and runs its `--version` command.
 
 Starting with 0.4.1, GitHub Actions publishes through npm trusted publishing. The release workflow compares the public tarball with the tagged checkout, verifies npm signatures and checks the source commit in the provenance statement. To repeat the check from a release checkout, run `bash scripts/verify-publish.sh` with Node 24, npm 11.19.1 and jq.
 

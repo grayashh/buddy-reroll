@@ -9,7 +9,7 @@ import { getDoctorReport, legacyWarning } from "./lib/doctor.js";
 import { parallelBruteForce } from "./lib/finder.js";
 import { formatProgress } from "./lib/estimator.js";
 import { removeHook, readStoredSalt } from "./lib/hooks.js";
-import { assertUnchanged, loadProfile, saveApril } from "./lib/storage.js";
+import { assertUnchanged, loadProfile, NO_APRIL_SEED, saveApril } from "./lib/storage.js";
 import { checkOutput, exportWinter, inspectWinter } from "./lib/winter.js";
 import { wyhash } from "./lib/wyhash.js";
 
@@ -18,7 +18,7 @@ const HELP = `
 
   buddy-reroll                                    Interactive picker
   buddy-reroll update [--dry-run]                  Update this global CLI or check for updates
-  buddy-reroll --current                          Show both hatched buddies
+  buddy-reroll --current                          Show available buddies
   buddy-reroll --season winter --species yeti --rarity legendary --dry-run
   buddy-reroll --season winter --species yeti --output ./claude-buddy
   buddy-reroll --season april --species dragon --rarity legendary
@@ -31,7 +31,7 @@ const HELP = `
 
   --dry-run                Preview a match without writing
   --output <new file>      Winter only. Export a separate local executable
-  --from-legacy            Import the old 0.3.x Bun roll into a migrated April slot
+  --from-legacy            Import the old 0.3.x Bun roll into an existing April slot
   --restore                Restore the original April seed from the local backup
   --doctor                 Inspect collection, executable and legacy hook
   --unhook                 Remove the old 0.3.x SessionStart command
@@ -69,7 +69,7 @@ function formatCompanionCard(result) {
 
 function current(profile, season) {
   if (!profile[season]) {
-    throw new Error(season === "april" ? "No migrated April buddy for this account." : "Hatch your Winter buddy with /buddy first.");
+    throw new Error(season === "april" ? NO_APRIL_SEED : "Hatch your Winter buddy with /buddy first.");
   }
   const source = season === "winter" ? inspectWinter() : null;
   const seed = source ? fnv1a(profile.accountId + source.salt) : profile.account.april.seed;
@@ -180,7 +180,7 @@ async function main() {
   const output = args.output ?? (interactive && source && !dryRun ? (process.platform === "win32" ? "./claude-buddy.exe" : "./claude-buddy") : undefined);
   const notice = dryRun ? "Preview only. Nothing will be saved." : source
     ? `Export a modified executable to ${output}. Its signature will change.`
-    : "Close Claude Code first. Only your migrated April seed will change.";
+    : "Close Claude Code first. Only your saved April seed will change.";
   function apply(found) {
     if (dryRun) return "Preview only. Nothing saved.";
     if (source) {

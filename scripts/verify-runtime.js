@@ -14,11 +14,11 @@ const binary = join(dir, "claude");
 const collection = join(dir, "cc-plugin-buddy", "buddies.json");
 const login = join(dir, ".claude.json");
 const settings = join(dir, "settings.json");
-const account = { hatches: { "winter-2026": {} }, active: "winter-2026", april: { seed: 42, hadCompanion: true } };
-const original = { accounts: { "test-user": account }, hints: { "winter-2026": 3 } };
+const account = { hatches: { "winter-2026": {} }, active: "winter-2026", april: { seed: 42, hadCompanion: false } };
+const original = { accounts: { "test-user": account }, hints: { "winter-2026": 3, "april-2026": 0 } };
 const fixture = Buffer.concat([
   Buffer.from([0x7f, 0x45, 0x4c, 0x46]),
-  Buffer.from("2.1.348 (Claude Code) cc-plugin-buddy buddies.json april-2026 winter-2026 friend-2026-401 " + WINTER_SALT),
+  Buffer.from("2.1.352 (Claude Code) cc-plugin-buddy buddies.json april-2026 winter-2026 friend-2026-401 " + WINTER_SALT),
   Buffer.alloc(1_000_001),
 ]);
 
@@ -49,7 +49,9 @@ try {
   writeFileSync(binary + ".backup", "not a trusted backup");
   const before = [login, settings, collection, binary].map(path => readFileSync(path));
 
-  assert.match(cli(["--doctor"]), /Old SessionStart/);
+  const diagnosis = cli(["--doctor"]);
+  assert.match(diagnosis, /Old SessionStart/);
+  assert.match(diagnosis, /April: saved seed.*Winter source: .*\(2\.1\.352\)/s);
   assert.match(cli(["--current"]), /turtle.*Winter 2026 \(active\).*snow-globe/s);
   assert.match(cli(["--no-shiny", "--dry-run"]), /Already matches/);
   assert.match(cli(["--species", "arctic fox", "--rarity", "legendary", "--no-shiny", "--dry-run"]), /arctic-fox \/ legendary/);
@@ -80,6 +82,11 @@ try {
 
   cli(["--unhook"]);
   assert.deepEqual(JSON.parse(readFileSync(settings)), {});
+  account.active = "april-2026";
+  writeFileSync(collection, JSON.stringify(original));
+  assert.match(cli(["--current", "--season", "april"]), /April 2026 \(active\).*turtle/s);
+  assert.match(cli(["--species", "penguin", "--hat", "tinyduck", "--dry-run"]), /penguin .*hat:tinyduck/s);
+  assert.equal(readFileSync(collection, "utf8"), JSON.stringify(original));
   cli(["--season", "april", "--species", "dragon", "--shiny", "--peak", "wisdom", "--dump", "chaos"]);
   assert.match(cli(["--current", "--season", "april"]), /dragon.*shiny/s);
   cli(["--from-legacy"]);
