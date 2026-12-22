@@ -72,6 +72,14 @@ try {
   cli(["--restore", "--dry-run"], false);
   cli(["--rarity", "common", "--hat", "earmuffs"], false);
   cli(["--species", "yeti"], false);
+  cli(["--season", "april", "--apply", "--species", "cat"], false);
+  cli(["--species", "yeti", "--apply", "--dry-run"], false);
+  cli(["--apply", "--output", "./new", "--species", "yeti"], false);
+  cli(["--from-copy", binary, "--species", "yeti"], false);
+  cli(["--from-copy", binary, "--dry-run"], false);
+  cli(["--from-copy", binary, "--season", "april"], false);
+  cli(["--from-copy", binary, "--restore"], false);
+  cli(["--apply", "--current"], false);
   cli(["--species", "yeti", "--output", binary], false);
   cli(["--hook"], false);
   assert.deepEqual([login, settings, collection, binary].map(path => readFileSync(path)), before);
@@ -82,6 +90,7 @@ try {
     const dest = join(dir, "export");
     cli(["--species", "yeti", "--output", dest]);
     assert.match(cli(["--current"], true, dest), /yeti \//);
+    assert.match(cli(["--from-copy", dest, "--dry-run"]), /yeti \/.*Nothing saved/s);
     const copy = readFileSync(dest);
     const offset = fixture.indexOf(WINTER_SALT);
     copy.write(WINTER_SALT, offset);

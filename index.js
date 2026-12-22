@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import chalk from "chalk";
 import { renderSprite, colorizeSprite, RARITY_STARS, RARITY_COLORS } from "./sprites.js";
@@ -9,8 +9,9 @@ import { getDoctorReport, legacyWarning } from "./lib/doctor.js";
 import { parallelBruteForce } from "./lib/finder.js";
 import { formatProgress } from "./lib/estimator.js";
 import { removeHook, readStoredSalt } from "./lib/hooks.js";
+import { installWinter, winterBackup } from "./lib/install.js";
 import { assertUnchanged, loadProfile, NO_APRIL_SEED, saveApril } from "./lib/storage.js";
-import { checkOutput, exportWinter, inspectWinter, suggestOutput } from "./lib/winter.js";
+import { checkOutput, exportWinter, inspectWinter, readWinterCopy, suggestOutput, WINTER_SALT } from "./lib/winter.js";
 import { wyhash } from "./lib/wyhash.js";
 
 const HELP = `
@@ -20,6 +21,9 @@ const HELP = `
   buddy-reroll update [--dry-run]                  Update this global CLI or check for updates
   buddy-reroll --current                          Show available buddies
   buddy-reroll --season winter --species yeti --rarity legendary --dry-run
+  buddy-reroll --season winter --species yeti --apply
+  buddy-reroll --from-copy ./claude-buddy --apply
+  buddy-reroll --season winter --restore
   buddy-reroll --season winter --species yeti --output ./claude-buddy
   buddy-reroll --season april --species dragon --rarity legendary
 
@@ -30,15 +34,17 @@ const HELP = `
   --peak <stat> --dump <stat>   ${STAT_NAMES.join(", ")}
 
   --dry-run                Preview without writing, even with --output
+  --apply                  Save Winter directly to the installed claude
+  --from-copy <file>       Reuse the exact Winter roll from an exported copy
   --output <new file>      Winter only. The picker suggests an unused filename
   --from-legacy            Import the old 0.3.x Bun roll into an existing April slot
-  --restore                Restore the original April seed from the local backup
+  --restore                Restore April by default. Add --season winter for claude
   --doctor                 Inspect collection, executable and legacy hook
   --unhook                 Remove the old 0.3.x SessionStart command
   --list, --current, --help (-h), --version (-v)
 
-  Close Claude Code before saving April. Winter copies have a modified
-  signature and do not receive in-place updates from this tool.`;
+  Close Claude Code before saving. Winter saves affect all users of that
+  executable. On macOS the vendor signature is replaced with a local one.`;
 
 function formatCompanionCard(result) {
   const sprite = renderSprite({ species: result.species, eye: result.eye, hat: result.hat });
@@ -80,8 +86,8 @@ function readOptions() {
   const flags = ["list", "restore", "current", "doctor", "hook", "unhook", "apply-hook", "from-legacy"];
   const fields = ["species", "rarity", "eye", "hat", "peak", "dump"];
   const options = { help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } };
-  for (const key of [...flags, "dry-run", "shiny", "no-shiny"]) options[key] = { type: "boolean" };
-  for (const key of [...fields, "season", "output"]) options[key] = { type: "string" };
+  for (const key of [...flags, "dry-run", "shiny", "no-shiny", "apply"]) options[key] = { type: "boolean" };
+  for (const key of [...fields, "season", "output", "from-copy"]) options[key] = { type: "string" };
   const { values: args } = parseArgs({ options, strict: true, allowPositionals: false });
   const target = {};
   for (const field of fields) {
@@ -94,14 +100,19 @@ function readOptions() {
   if (args.shiny || args["no-shiny"]) target.shiny = !!args.shiny;
   if (args.season !== undefined && !Object.hasOwn(SEASONS, args.season)) throw new Error("Choose --season april or winter.");
   const commands = flags.filter(flag => args[flag]);
-  if (commands.length > 1 || (commands.length && (Object.keys(target).length || args.output !== undefined))) {
+  const fromCopy = args["from-copy"] !== undefined;
+  const winterWrite = args.output !== undefined || args.apply || fromCopy;
+  if (commands.length > 1 || (commands.length && (Object.keys(target).length || winterWrite))) {
     throw new Error("Run one command at a time. Use target options only when rerolling.");
   }
   if (args["dry-run"] && commands.length && !args["from-legacy"]) throw new Error("--dry-run is for rerolls and --from-legacy only.");
-  if (args.output !== undefined && args.season === "april") throw new Error("--output is for Winter exports only.");
-  if (args.season === "winter" && (args.restore || args["from-legacy"])) {
-    throw new Error("Winter uses a separate executable. Run your original claude to return to its roll.");
+  if (args.apply && (args.output !== undefined || args["dry-run"])) throw new Error("Choose one of --apply, --output or --dry-run.");
+  if (fromCopy && (!args["from-copy"].trim() || Object.keys(target).length || args.output !== undefined)) {
+    throw new Error("Use --from-copy <file> with --apply or --dry-run and no target flags.");
   }
+  if (winterWrite && args.season === "april") throw new Error("--apply, --from-copy and --output are for Winter only.");
+  if (args.season === "winter" && args["from-legacy"]) throw new Error("--from-legacy is for April only.");
+  if (winterWrite) args.season = "winter";
   return { args, target };
 }
 
@@ -136,6 +147,10 @@ async function main() {
 
   const warning = legacyWarning();
   if (warning) console.warn(`⚠ ${warning}`);
+  // Restoring a local executable should still work after signing out.
+  if (args.restore && args.season === "winter") {
+    return console.log(installWinter(inspectWinter(), null, { restore: true }));
+  }
   const profile = loadProfile();
   const available = Object.keys(SEASONS).filter(key => profile[key]);
   if (args.current) {
@@ -148,18 +163,19 @@ async function main() {
     return;
   }
 
-  const restore = () => {
+  const restoreApril = () => {
     const seed = saveApril(profile, undefined, { restore: true });
     return { result: rollFromSeed(seed, "april"), message: "Restored April. Restart Claude Code and open /buddy." };
   };
   if (args.restore) {
-    const restored = restore();
+    const restored = restoreApril();
     return console.log(restored.message + "\n" + formatCompanionCard(restored.result));
   }
   const dryRun = args["dry-run"] ?? false;
   const legacy = args["from-legacy"];
-  const interactive = !legacy && !Object.keys(target).length;
-  let season = args.season ?? (args.output !== undefined ? "winter" : legacy ? "april" : null);
+  const fromCopy = args["from-copy"];
+  const interactive = !legacy && !fromCopy && !Object.keys(target).length;
+  let season = args.season ?? (legacy ? "april" : null);
   if (interactive) {
     if (!process.stdin.isTTY) throw new Error("Use a terminal for the picker or specify target flags. See --help.");
     if (!season && available.length > 1) {
@@ -177,14 +193,21 @@ async function main() {
   validateTarget(target, season);
   const { roll, source } = current(profile, season);
   const table = SEASONS[season];
-  const output = interactive && source && !dryRun ? suggestOutput(args.output) : args.output;
-  const notice = dryRun ? "Preview only. Nothing will be saved." : source
-    ? `Export a modified executable to ${output}. Its signature will change.`
+  const output = interactive && args.output !== undefined && !dryRun ? suggestOutput(args.output) : args.output;
+  const direct = !!source && !dryRun && output === undefined;
+  const notice = dryRun ? "Preview only. Nothing will be saved." : direct
+    ? `Back up and replace ${source.path} for all accounts. Close Claude Code first.` +
+      (process.platform === "darwin" ? " This replaces the vendor signature with a local signature." : "")
+    : source ? `Export a modified executable to ${output}. Its signature will change.`
     : "Close Claude Code first. Only your saved April seed will change.";
   function apply(found) {
     if (dryRun) return "Preview only. Nothing saved.";
     if (source) {
       assertUnchanged(profile);
+      if (direct) {
+        if (legacyWarning()) throw new Error("Resolve the startup hook warning before saving to claude. See --doctor.");
+        return installWinter(source, found.salt, { beforeSwap: () => assertUnchanged(profile) });
+      }
       const dest = exportWinter(source, found.salt, output);
       return `Winter copy saved to ${dest}. Launch that file and open /buddy. Keep using the original claude for the original roll.`;
     }
@@ -197,28 +220,47 @@ async function main() {
   }
 
   if (interactive) {
+    const restoreWinter = () => ({
+      message: installWinter(source, null, { restore: true }),
+      result: rollFromSeed(fnv1a(profile.accountId + WINTER_SALT), "winter"),
+    });
+    const canRestoreWinter = direct && source.salt !== WINTER_SALT && existsSync(winterBackup(source).record);
     const { runInteractiveUI } = typeof Bun === "undefined" ? await import("./ui-fallback.js") : await import("./ui.jsx");
     return runInteractiveUI({
       currentRoll: roll, table, notice, search, apply, matches,
-      restore: !source && !dryRun ? restore : null,
+      restore: canRestoreWinter ? restoreWinter : !source && !dryRun ? restoreApril : null,
+      restoreLabel: source ? "Restore original Claude executable" : "Restore original April seed",
+      direct,
       dryRun, RARITIES, RARITY_LABELS, STAT_NAMES,
     });
   }
+  if (direct && !args.apply && !process.stdin.isTTY) {
+    throw new Error("Use --apply to update the installed claude, --output <file> for a copy or --dry-run to preview.");
+  }
   let found;
-  if (legacy) {
+  if (fromCopy) {
+    const salt = readWinterCopy(fromCopy);
+    if (source.salt === salt) return console.log("Already matches. Nothing changed.\n" + formatCompanionCard(roll));
+    console.log(notice);
+    found = { salt, result: rollFromSeed(fnv1a(profile.accountId + salt), "winter") };
+  } else if (legacy) {
     const salt = readStoredSalt();
     if (!salt) throw new Error("No 0.3.x salt found in this profile.");
     const seed = Number(wyhash(0n, profile.accountId + salt) & 0xffffffffn);
     found = { seed, result: rollFromSeed(seed, "april") };
   } else {
     if (matches(roll, target)) return console.log("Already matches. Nothing changed.\n" + formatCompanionCard(roll));
-    if (source && !dryRun) checkOutput(output);
+    if (source && !dryRun && !direct) checkOutput(output);
     console.log(`  ${table.label} — ${notice}`);
     found = await search(target, (attempts, elapsed, expected) => {
       if (process.stdout.isTTY) process.stdout.write(`\r  ${formatProgress(attempts, elapsed, expected)}\x1b[K`);
     });
   }
   console.log("\n" + formatCompanionCard(found.result));
+  if (direct && !args.apply) {
+    const { confirm } = await import("@inquirer/prompts");
+    if (!await confirm({ message: "Apply this Winter roll to claude?", default: false })) return console.log("Nothing changed.");
+  }
   console.log(apply(found));
 }
 

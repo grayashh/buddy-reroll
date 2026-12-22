@@ -7,10 +7,13 @@ Pick a companion for Claude Code’s `/buddy` terminal picker. Choose a species,
 
 | Season | Available buddies | What changes | Undo |
 |---|---|---|---|
-| **Winter 2026** | 26 species, including arctic fox, snowy owl and yeti | Creates a separate Claude Code executable | Launch your original `claude` |
+| **Winter 2026** | 26 species, including arctic fox, snowy owl and yeti | Saves to `claude` after confirmation, or exports a copy with `--output` | Run `npx buddy-reroll@latest --season winter --restore` |
 | **April 2026** | 18 species, including dragon, cat and capybara | Updates an existing April seed | Run `npx buddy-reroll@latest --restore` |
 
-This unofficial tool works locally. It leaves your installed Claude executable, web and desktop buddies, and account eligibility unchanged.
+This unofficial tool works locally. It leaves web and desktop buddies and account eligibility unchanged.
+
+> [!WARNING]
+> Saving Winter to `claude` changes the **installed executable for every account that uses it**. On macOS, the copy you run receives a local ad hoc signature. Restoring brings back the original file and signature. Use `--dry-run` to preview or `--output` to keep the installation untouched.
 
 > [!IMPORTANT]
 > **Upgrading from 0.3.x?** Run `npx buddy-reroll@latest --unhook` before starting Claude Code. The old startup hook can modify both seasons in your installed executable. Keep your `.buddy-reroll.json` if you want to recover your April buddy.
@@ -18,7 +21,7 @@ This unofficial tool works locally. It leaves your installed Claude executable, 
 ## Quick start
 
 1. In Claude Code, enable `/tui fullscreen` and open `/buddy`. Hatch Winter to use Winter, or select April if it appears.
-2. Close Claude Code before saving an April roll.
+2. Close Claude Code before saving or restoring a roll.
 3. Start the interactive picker with either command. No global installation is needed.
 
 ```sh
@@ -39,7 +42,7 @@ npx buddy-reroll@latest --current
 npx buddy-reroll@latest --list --season winter
 ```
 
-**Winter compatibility** covers native Claude Code **2.1.347, 2.1.348, 2.1.351, 2.1.352 and 2.1.353**. All five builds were tested on Apple Silicon macOS. The Linux x64 check covers 2.1.352. The signed-in picker was tested on macOS with 2.1.347 and 2.1.348.
+**Winter compatibility** covers native Claude Code **2.1.347, 2.1.348 and 2.1.351 through 2.1.354**. Direct saves were tested on standalone 2.1.353 and 2.1.354 builds on Apple Silicon macOS. The Linux x64 check covers 2.1.352. The signed-in picker was tested on macOS with 2.1.347 and 2.1.348.
 
 [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
@@ -67,36 +70,50 @@ If `buddy-reroll --version` still shows an older version, run `type -a buddy-rer
 
 Using `npx` or `bunx`? Run `npx buddy-reroll@latest` or `bunx --bun buddy-reroll@latest` each time. No global update is needed.
 
-## Winter · export a local copy
+## Winter · save to claude
 
-Run the picker in preview mode to browse and search without a save prompt.
+Run `buddy-reroll --season winter` or `npx buddy-reroll@latest --season winter`. Pick a buddy, check its stats and review the path shown at the confirmation prompt. Choose **Yes** to apply. Choosing **No** leaves the installation untouched. Restart `claude` as usual and select Winter in `/buddy`.
+
+### Preview or apply a roll
 
 ```sh
 buddy-reroll --season winter --dry-run
+buddy-reroll --season winter --species arctic-fox --rarity legendary --shiny --apply
+buddy-reroll --current --season winter
 ```
 
-In a normal interactive session, the picker suggests `./claude-buddy`, then `./claude-buddy-2`, `./claude-buddy-3` and so on if a file already exists. Check the suggested path before saving and launch the file shown in the success message. On Windows these filenames end in `.exe`.
+Target flags without `--apply` prompt before changing the installation. In scripts, select `--apply`, `--output` or `--dry-run` explicitly. A new search rolls unspecified traits again. The picker lets you review and save the same result in one session.
 
-Preview a legendary shiny arctic fox without writing a file.
+### Already have a claude-buddy file?
+
+Import the exact Winter roll for the same account, including its stats. Only the Winter value is read from the file. The import never runs the exported program or copies its code into your installation.
 
 ```sh
-npx buddy-reroll@latest --season winter --species arctic-fox --rarity legendary --shiny --dry-run
+buddy-reroll --from-copy ./claude-buddy-2 --dry-run
+buddy-reroll --from-copy ./claude-buddy-2 --apply
 ```
 
-To save a roll, choose a **new path** in a private directory. The copy takes about 310 MiB on the tested builds. It loses the vendor signature. On macOS, buddy-reroll signs the copy locally with `codesign` and verifies it. Use a trusted source executable and keep the copy private.
+### Restore or update Claude Code
 
 ```sh
-npx buddy-reroll@latest --season winter --species arctic-fox --rarity legendary --shiny --output ./claude-buddy
+buddy-reroll --doctor
+buddy-reroll --season winter --restore
+```
+
+The first save keeps the original executable in a private, version-specific directory beside the installed file. Each save builds from that original. The tool checks the staged file, replaces the executable atomically and checks `--version` again. A failed launch rolls back to the last working file. Explicit Winter restore returns to the first backup for this build, even after signing out. Plain `--restore` still restores April.
+
+A Claude Code update can change the active executable. Run `--doctor` and apply your roll again on a supported build. The tool leaves startup hooks disabled and never restores an older build over a new one.
+
+### Keep a separate copy
+
+```sh
+buddy-reroll --season winter --species arctic-fox --rarity legendary --shiny --output ./claude-buddy
 ./claude-buddy
 ```
 
-Open `/buddy` in that copy and select Winter. Launch the original `claude` to switch back. Each search rolls unspecified traits again. If your current buddy already matches, the tool leaves it alone and skips the export.
+Choose a fresh path in a private directory. If you pass `--output` to the picker, it suggests a numbered name when the path is occupied. Existing files stay untouched. The copy is roughly 310 MiB. Keep it private.
 
-The copy is specific to the source version. After a Claude Code update, check compatibility with `--doctor` before making a new copy. Inspect an existing copy with the following command.
-
-```sh
-CLAUDE_BINARY_PATH=./claude-buddy npx buddy-reroll@latest --current --season winter
-```
+Direct saves require a user-owned standalone executable on macOS or Linux. For macOS app bundles, Windows or shared installations, use `--output`. If your launcher is a wrapper, set `CLAUDE_BINARY_PATH` to the actual standalone executable. This also selects the **write and restore target**. Check `--doctor` first.
 
 ## April · save or restore a buddy
 
@@ -133,7 +150,10 @@ npx buddy-reroll@latest --restore
 | `--peak`, `--dump` | Choose distinct highest and lowest stats from DEBUGGING, PATIENCE, CHAOS, WISDOM and SNARK. |
 | `--dry-run` | Preview without writing, even if a Winter `--output` path already exists. The terminal art approximates the in-app sprites. |
 | `--output <new file>` | Export a separate Winter executable. The picker suggests an unused name. Direct searches reject occupied paths and suggest a new one. |
-| `--from-legacy`, `--restore` | Import an old April roll or restore the first backed-up April seed. |
+| `--apply` | Save Winter directly to the selected installation without a second prompt for target flags. |
+| `--from-copy <file>` | Import the Winter roll from an existing export. Use the same account to reproduce the same buddy. |
+| `--from-legacy` | Import a 0.3.x April roll. |
+| `--restore` | Restore the first April seed. Add `--season winter` to restore the original executable. |
 | `--doctor`, `--unhook` | Diagnose your setup or remove the 0.3.x startup command. |
 
 If `--doctor` reports an old binary patch, use a fresh official install to get stock rolls. The tool leaves old executable backups untouched. Automatic patching is retired and `--apply-hook` is inert.
@@ -150,7 +170,7 @@ bun run verify
 
 Verification runs unit tests, Node and Bun CLI checks with temporary profiles, and a dry run of npm packaging. The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
 
-Running the CI workflow manually also tests the [Linux x64 report](https://github.com/grayashh/buddy-reroll/issues/22) against the official Claude Code 2.1.352 package. It uses a temporary profile to check April preview, save and restore, then exports a Winter copy and runs its `--version` command.
+Running the CI workflow manually also tests the [Linux x64 report](https://github.com/grayashh/buddy-reroll/issues/22) against the official Claude Code 2.1.352 package. It uses a temporary profile to check April preview, save and restore, then checks Winter export, direct save, a second roll and byte-for-byte restoration.
 
 Starting with 0.4.1, GitHub Actions publishes through npm trusted publishing. The release workflow compares the public tarball with the tagged checkout, verifies npm signatures and checks the source commit in the provenance statement. To repeat the check from a release checkout, run `bash scripts/verify-publish.sh` with Node 24, npm 11.19.1 and jq.
 

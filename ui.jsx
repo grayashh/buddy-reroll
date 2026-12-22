@@ -21,20 +21,18 @@ function KeyHint({ children }) {
 
 function ListSelect({ label, options, defaultValue, onChange, onSubmit, onBack, isActive }) {
   const [idx, setIdx] = useState(() => Math.max(0, options.findIndex((o) => o.value === defaultValue)));
+  const selected = useRef(idx);
 
   useInput((input, key) => {
     if (key.escape && onBack) { onBack(); return; }
-    if (key.upArrow || key.leftArrow) {
-      const next = (idx - 1 + options.length) % options.length;
+    if (key.upArrow || key.leftArrow || key.downArrow || key.rightArrow) {
+      const direction = key.upArrow || key.leftArrow ? -1 : 1;
+      const next = (selected.current + direction + options.length) % options.length;
+      selected.current = next;
       setIdx(next);
       if (onChange) onChange(options[next].value);
     }
-    if (key.downArrow || key.rightArrow) {
-      const next = (idx + 1) % options.length;
-      setIdx(next);
-      if (onChange) onChange(options[next].value);
-    }
-    if (key.return) onSubmit(options[idx].value);
+    if (key.return) onSubmit(options[selected.current].value);
   }, { isActive: isActive !== false });
 
   return (
@@ -169,16 +167,14 @@ function ShowCurrentStep({ isActive }) {
 
 function SpeciesStep({ speciesList, current, onChange, onSubmit, onBack, isActive }) {
   const [idx, setIdx] = useState(Math.max(0, speciesList.indexOf(current)));
+  const selected = useRef(idx);
 
   useInput((input, key) => {
     if (key.escape && onBack) { onBack(); return; }
-    if (key.leftArrow || key.upArrow) {
-      const next = (idx - 1 + speciesList.length) % speciesList.length;
-      setIdx(next);
-      onChange(speciesList[next]);
-    }
-    if (key.rightArrow || key.downArrow) {
-      const next = (idx + 1) % speciesList.length;
+    if (key.leftArrow || key.upArrow || key.rightArrow || key.downArrow) {
+      const direction = key.leftArrow || key.upArrow ? -1 : 1;
+      const next = (selected.current + direction + speciesList.length) % speciesList.length;
+      selected.current = next;
       setIdx(next);
       onChange(speciesList[next]);
     }
@@ -279,12 +275,12 @@ function App({ opts }) {
           <ListSelect label="What would you like to do?" options={[
             { label: "Reroll companion", value: "species" },
             { label: "Show current", value: "showCurrent" },
-            ...(restore ? [{ label: "Restore original April seed", value: "restore" }] : []),
+            ...(restore ? [{ label: opts.restoreLabel, value: "restore" }] : []),
           ]} onSubmit={setStep} />
         )}
         {step === "showCurrent" && <ShowCurrentStep isActive />}
         {step === "restore" && (
-          <ConfirmSelect label="Restore your original April buddy?" initial={false}
+          <ConfirmSelect label={opts.restoreLabel + "?"} initial={false}
             onCancel={() => setStep("action")} onBack={() => setStep("action")}
             onConfirm={() => {
               try {
@@ -323,7 +319,8 @@ function App({ opts }) {
         {step === "result" && (
           <Box flexDirection="column">
             <Text>{notice}</Text>
-            <ConfirmSelect label="Save this result?" onCancel={() => exit()} onBack={() => exit()}
+            <ConfirmSelect label={opts.direct ? "Apply this Winter roll to claude?" : "Save this result?"}
+              initial={!opts.direct} onCancel={() => exit()} onBack={() => exit()}
               onConfirm={() => {
                 try { done(apply(found)); } catch (err) { fail(err); }
               }} />

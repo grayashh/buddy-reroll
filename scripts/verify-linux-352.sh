@@ -34,3 +34,16 @@ CLAUDE_BINARY_PATH="$work/claude-buddy" node "$entry" --current --season winter 
 HOME="$work" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 ./claude-buddy --version | grep -Fx '2.1.352 (Claude Code)'
 sha256sum --check source.sha256
 diff <(jq -S . original.json) <(jq -S . "$collection")
+
+# Follow a versioned installation through two saves and a logged-out restore.
+ln -s package/claude claude
+export CLAUDE_BINARY_PATH="$work/claude"
+node "$entry" --from-copy ./claude-buddy --apply
+cmp package/claude claude-buddy
+node "$entry" --from-copy ./claude-buddy --apply | grep -F 'Already matches'
+bun "$entry" --season winter --species penguin --apply
+node "$entry" --current --season winter | grep -F 'penguin /'
+test -L claude
+CLAUDE_CONFIG_DIR="$work/signed-out" node "$entry" --season winter --restore
+sha256sum --check source.sha256
+diff <(jq -S . original.json) <(jq -S . "$collection")

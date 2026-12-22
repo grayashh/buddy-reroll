@@ -39,12 +39,12 @@ export async function runInteractiveUI(opts) {
     choices: [
       { name: "Reroll companion", value: "reroll" },
       { name: "Show current", value: "current" },
-      ...(restore ? [{ name: "Restore original April seed", value: "restore" }] : []),
+      ...(restore ? [{ name: opts.restoreLabel, value: "restore" }] : []),
     ],
   });
   if (action === "current") return;
   if (action === "restore") {
-    if (await confirm({ message: "Restore your original April buddy?", default: false })) {
+    if (await confirm({ message: opts.restoreLabel + "?", default: false })) {
       const saved = restore();
       printSprite(saved.result);
       console.log(saved.message);
@@ -83,5 +83,8 @@ export async function runInteractiveUI(opts) {
   const found = await search(target, (...args) => process.stdout.write("\r  " + formatProgress(...args) + "\x1b[K"));
   printSprite(found.result);
   console.log(notice);
-  if (!dryRun && await confirm({ message: "Save this result?" })) console.log(apply(found));
+  if (!dryRun && await confirm({
+    message: opts.direct ? "Apply this Winter roll to claude?" : "Save this result?",
+    default: !opts.direct,
+  })) console.log(apply(found));
 }
