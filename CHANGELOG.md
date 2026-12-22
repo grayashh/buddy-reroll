@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/grayashh/buddy-reroll/compare/v0.5.2...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* save Winter rolls to claude with verified backup and restore ([0e529e8](https://github.com/grayashh/buddy-reroll/commit/0e529e88ad46c415b1562a2b8e1de9514a77091d))
+
 ## [0.5.2](https://github.com/grayashh/buddy-reroll/compare/v0.5.1...v0.5.2) (2026-12-21)
 
 
