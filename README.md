@@ -13,7 +13,7 @@ Pick a companion for Claude Code’s `/buddy` terminal picker. Choose a species,
 This unofficial tool works locally. It leaves web and desktop buddies and account eligibility unchanged.
 
 > [!WARNING]
-> Saving Winter to `claude` changes the **installed executable for every account that uses it**. On macOS, the copy you run receives a local ad hoc signature. Restoring brings back the original file and signature. Use `--dry-run` to preview or `--output` to keep the installation untouched.
+> Saving Winter to `claude` affects **every account using that command**. On macOS, the copy you run receives a local ad hoc signature. For native app bundles, the launcher points to a private copy and the signed app stays intact. Use `--dry-run` to preview or `--output` to leave the command unchanged.
 
 > [!IMPORTANT]
 > **Upgrading from 0.3.x?** Run `npx buddy-reroll@latest --unhook` before starting Claude Code. The old startup hook can modify both seasons in your installed executable. Keep your `.buddy-reroll.json` if you want to recover your April buddy.
@@ -42,7 +42,9 @@ npx buddy-reroll@latest --current
 npx buddy-reroll@latest --list --season winter
 ```
 
-**Winter compatibility** covers native Claude Code **2.1.347, 2.1.348 and 2.1.351 through 2.1.354**. Direct saves were tested on standalone 2.1.353 and 2.1.354 builds on Apple Silicon macOS. The Linux x64 check covers 2.1.352. The signed-in picker was tested on macOS with 2.1.347 and 2.1.348.
+**Winter compatibility** covers native Claude Code **2.1.347, 2.1.348 and compatible 2.1.x patches from 2.1.351 onward**. Later patches have no numeric ceiling. The tool checks the version banner, collection format markers and both seasonal values before a search. Missing or ambiguous values stop the operation.
+
+Direct saves were tested on standalone 2.1.353 and 2.1.354 and the 2.1.355 app bundle on Apple Silicon macOS. The Linux x64 check covers 2.1.352. Later patches show an advisory in `--doctor`. A matching file layout cannot guarantee that the roll calculation is unchanged. Compare `--current` with `/buddy` after an update.
 
 [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
@@ -100,7 +102,9 @@ buddy-reroll --doctor
 buddy-reroll --season winter --restore
 ```
 
-The first save keeps the original executable in a private, version-specific directory beside the installed file. Each save builds from that original. The tool checks the staged file, replaces the executable atomically and checks `--version` again. A failed launch rolls back to the last working file. Explicit Winter restore returns to the first backup for this build, even after signing out. Plain `--restore` still restores April.
+On standalone installations, the first save backs up the original executable beside the installed file. Each save builds from that original. On a native macOS installation where `claude` points through `versions/<version>` into `claude.app`, the tool records the launcher target and switches the launcher to a private copy. The vendor app and the version link stay intact.
+
+The tool checks the staged file and runs `--version` again after switching. A failed launch rolls back to the last working file or link. Winter restore returns to the original executable or launcher for this build, even after signing out. Plain `--restore` still restores April.
 
 A Claude Code update can change the active executable. Run `--doctor` and apply your roll again on a supported build. The tool leaves startup hooks disabled and never restores an older build over a new one.
 
@@ -113,7 +117,7 @@ buddy-reroll --season winter --species arctic-fox --rarity legendary --shiny --o
 
 Choose a fresh path in a private directory. If you pass `--output` to the picker, it suggests a numbered name when the path is occupied. Existing files stay untouched. The copy is roughly 310 MiB. Keep it private.
 
-Direct saves require a user-owned standalone executable on macOS or Linux. For macOS app bundles, Windows or shared installations, use `--output`. If your launcher is a wrapper, set `CLAUDE_BINARY_PATH` to the actual standalone executable. This also selects the **write and restore target**. Check `--doctor` first.
+Direct saves require a user-owned standalone executable on macOS or Linux, or the native macOS launcher described above. For Windows, shared installations or other bundle layouts, use `--output`. If you set `CLAUDE_BINARY_PATH`, choose the standalone executable or the outer `claude` launcher. This selects the **write and restore target**. Check `--doctor` first.
 
 ## April · save or restore a buddy
 

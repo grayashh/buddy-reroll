@@ -10,8 +10,10 @@ import { parallelBruteForce } from "./lib/finder.js";
 import { formatProgress } from "./lib/estimator.js";
 import { removeHook, readStoredSalt } from "./lib/hooks.js";
 import { installWinter, winterBackup } from "./lib/install.js";
+import { usesLauncher } from "./lib/launcher.js";
+import { activeLauncherPath } from "./lib/runtime.js";
 import { assertUnchanged, loadProfile, NO_APRIL_SEED, saveApril } from "./lib/storage.js";
-import { checkOutput, exportWinter, inspectWinter, readWinterCopy, suggestOutput, WINTER_SALT } from "./lib/winter.js";
+import { checkOutput, exportWinter, inspectWinter, readWinterCopy, suggestOutput, WINTER_SALT, winterBuildNotice } from "./lib/winter.js";
 import { wyhash } from "./lib/wyhash.js";
 
 const HELP = `
@@ -43,8 +45,8 @@ const HELP = `
   --unhook                 Remove the old 0.3.x SessionStart command
   --list, --current, --help (-h), --version (-v)
 
-  Close Claude Code before saving. Winter saves affect all users of that
-  executable. On macOS the vendor signature is replaced with a local one.`;
+  Close Claude Code before saving. Winter affects all accounts using that
+  command. Native macOS app launchers point to a locally signed copy.`;
 
 function formatCompanionCard(result) {
   const sprite = renderSprite({ species: result.species, eye: result.eye, hat: result.hat });
@@ -78,6 +80,8 @@ function current(profile, season) {
     throw new Error(season === "april" ? NO_APRIL_SEED : "Hatch your Winter buddy with /buddy first.");
   }
   const source = season === "winter" ? inspectWinter() : null;
+  const notice = source && winterBuildNotice(source.version);
+  if (notice) console.warn(`⚠ ${notice}`);
   const seed = source ? fnv1a(profile.accountId + source.salt) : profile.account.april.seed;
   return { source, roll: rollFromSeed(seed, season) };
 }
@@ -195,7 +199,9 @@ async function main() {
   const table = SEASONS[season];
   const output = interactive && args.output !== undefined && !dryRun ? suggestOutput(args.output) : args.output;
   const direct = !!source && !dryRun && output === undefined;
-  const notice = dryRun ? "Preview only. Nothing will be saved." : direct
+  const notice = dryRun ? "Preview only. Nothing will be saved." : direct && usesLauncher(source)
+    ? `Point ${activeLauncherPath()} to a locally signed Winter copy for all accounts. The original app stays intact.`
+    : direct
     ? `Back up and replace ${source.path} for all accounts. Close Claude Code first.` +
       (process.platform === "darwin" ? " This replaces the vendor signature with a local signature." : "")
     : source ? `Export a modified executable to ${output}. Its signature will change.`
@@ -229,7 +235,8 @@ async function main() {
     return runInteractiveUI({
       currentRoll: roll, table, notice, search, apply, matches,
       restore: canRestoreWinter ? restoreWinter : !source && !dryRun ? restoreApril : null,
-      restoreLabel: source ? "Restore original Claude executable" : "Restore original April seed",
+      restoreLabel: source && usesLauncher(source) ? "Restore original Claude launcher" :
+        source ? "Restore original Claude executable" : "Restore original April seed",
       direct,
       dryRun, RARITIES, RARITY_LABELS, STAT_NAMES,
     });

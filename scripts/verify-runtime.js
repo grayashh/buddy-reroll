@@ -111,6 +111,16 @@ try {
   assert.deepEqual(JSON.parse(readFileSync(collection)), original);
   assert.deepEqual(readFileSync(login), before[0]);
   assert.deepEqual(readFileSync(binary), fixture);
+  const later = Buffer.from(fixture);
+  later.write("2.1.999", later.indexOf("2.1.352"));
+  writeFileSync(binary, later);
+  assert.match(cli(["--doctor"]), /2\.1\.999.*untested/s);
+  assert.match(cli(["--season", "winter", "--species", "yeti", "--dry-run"]), /yeti \/.*Nothing saved/s);
+  assert.deepEqual(readFileSync(binary), later);
+  later.write("changed", later.indexOf(WINTER_SALT));
+  writeFileSync(binary, later);
+  assert.match(cli(["--season", "winter", "--species", "yeti", "--apply"], false), /Winter salt/);
+  assert.deepEqual(readFileSync(binary), later);
   writeFileSync(binary, Buffer.alloc(1_000_001));
   cli(["--current"], false);
   assert.deepEqual(readFileSync(binary), Buffer.alloc(1_000_001));
