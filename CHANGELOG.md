@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/grayashh/buddy-reroll/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* support macOS bundle launchers and compatible future Claude Code 2.1 patches ([0775a0d](https://github.com/grayashh/buddy-reroll/commit/0775a0dc75090d6e28f3c79a61c5b78a80c6501c))
+
 ## [0.6.0](https://github.com/grayashh/buddy-reroll/compare/v0.5.2...v0.6.0) (2026-12-22)
 
 
