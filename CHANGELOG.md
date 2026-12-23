@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/grayashh/buddy-reroll/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* unify the terminal picker and keep Winter rolls across Claude updates ([f08e70a](https://github.com/grayashh/buddy-reroll/commit/f08e70a6ab0d1d462bbb450aa7742a438a57c9e5))
+
 ## [0.7.0](https://github.com/grayashh/buddy-reroll/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
