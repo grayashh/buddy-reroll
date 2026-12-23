@@ -3,3 +3,4 @@ node_modules
 /claude-buddy
 /claude-buddy.exe
 /claude-buddy-[0-9]*
+/dist/

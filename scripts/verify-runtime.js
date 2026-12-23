@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { createTestApp } from "tui";
+import { rollFromSeed } from "../lib/companion.js";
 import { WINTER_SALT } from "../lib/winter.js";
 
 const entry = fileURLToPath(new URL("../index.js", import.meta.url));
@@ -24,7 +26,7 @@ const fixture = Buffer.concat([
 
 function cli(args, success = true, source = binary) {
   const result = spawnSync(process.execPath, [entry, ...args], {
-    env: { ...process.env, CLAUDE_CONFIG_DIR: dir, CLAUDE_BINARY_PATH: source, NO_COLOR: "1" },
+    env: { ...process.env, HOME: dir, CLAUDE_CONFIG_DIR: dir, CLAUDE_BINARY_PATH: source, NO_COLOR: "1" },
     cwd: dir, encoding: "utf8", timeout: 20_000,
   });
   if (result.error) throw result.error;
@@ -33,6 +35,21 @@ function cli(args, success = true, source = binary) {
 }
 
 try {
+  const { createPicker } = await import("../dist/ui.js");
+  const app = createTestApp(createPicker({
+    seasons: ["april", "winter"], initial: "winter", dryRun: true,
+    getSeason: season => ({ currentRoll: rollFromSeed(42, season) }),
+  }, () => {}));
+  app.press("right");
+  assert.ok(app.find("Husky") && app.find("Yak"));
+  app.resize(52, 18);
+  app.press("tab");
+  assert.ok(app.find("Turtle"));
+  assert.match(cli(["auto", "status"]), /Winter auto: off/);
+  assert.match(cli(["auto", "--help"]), /on\|off/);
+  cli(["auto", "sync"]);
+  cli(["auto", "sync", "--apply"], false);
+  cli(["auto", "bogus"], false);
   // No Claude profile, executable or network is needed to parse update options.
   assert.match(cli(["update", "--help"]), /buddy-reroll update/);
   cli(["update", "--restore"], false);

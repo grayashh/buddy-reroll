@@ -7,19 +7,22 @@
     "buddy-reroll": "index.js"
   },
   "scripts": {
+    "build:ui": "bun build ui.js --target=node --minify --external chalk --outfile dist/ui.js && cp node_modules/tui/LICENSE dist/TUI-LICENSE",
+    "prepack": "bun run build:ui",
     "test": "bun test lib/",
     "help": "bun run index.js --help",
     "list": "bun run index.js --list",
     "verify:runtime": "bun run scripts/verify-runtime.js && node scripts/verify-runtime.js",
-    "verify": "bun run test && bun run help && bun run list && bun run verify:runtime && npm pack --dry-run"
+    "verify": "bun run build:ui && bun run test && bun run help && bun run list && bun run verify:runtime && npm pack --ignore-scripts --dry-run"
   },
   "files": [
     "index.js",
     "lib/*.js",
     "!lib/*.test.js",
     "scripts/worker.js",
-    "ui.jsx",
-    "ui-fallback.js",
+    "dist/ui.js",
+    "dist/TUI-LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "sprites.js"
   ],
   "engines": {
@@ -38,9 +41,9 @@
     "reroll"
   ],
   "dependencies": {
-    "@inquirer/prompts": "^8.3.2",
-    "chalk": "^5.6.2",
-    "ink": "^6.8.0",
-    "react": "^19.2.4"
+    "chalk": "^5.6.2"
+  },
+  "devDependencies": {
+    "tui": "0.5.3"
   }
 }

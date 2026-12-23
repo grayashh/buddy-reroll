@@ -32,7 +32,18 @@ npx buddy-reroll@latest
 bunx --bun buddy-reroll@latest
 ```
 
-Use Node.js 24 or Bun. In the picker, highlight a species, rarity, eye, hat or shiny option with ↑ and ↓ to preview it. Press Enter to choose. The search shows the rolled stats before you decide whether to save.
+Node and Bun share one [tui](https://github.com/vercel-labs/tui) picker. Use an 80 × 24 terminal for side-by-side **Current** and **Preview** cards. In a smaller terminal (minimum 48 × 18), press **C** to see the current card. The preview follows each change. Dots stand for stats that have yet to be rolled.
+
+| Keys | Action |
+|---|---|
+| Tab | Switch between available seasons. Each keeps its own draft. |
+| ↑ ↓ / ← → | Select a trait / change its value. Choose uncommon or higher for a hat. |
+| Enter | Search, then review the result and destination. Press **Y** to write. |
+| R | Roll again with the same traits, even when the current buddy matches. |
+| C / U | Show the current buddy / review a restore when a backup exists. |
+| Esc / Q | Go back or cancel a search / exit without saving. |
+
+Try `buddy-reroll --dry-run` to explore and reroll with writes and restores disabled. The picker starts with your current appearance. Use target flags to leave traits unspecified.
 
 For a read-only first look, try these commands.
 
@@ -44,7 +55,7 @@ npx buddy-reroll@latest --list --season winter
 
 **Winter compatibility** covers native Claude Code **2.1.347, 2.1.348 and compatible 2.1.x patches from 2.1.351 onward**. Later patches have no numeric ceiling. The tool checks the version banner, collection format markers and both seasonal values before a search. Missing or ambiguous values stop the operation.
 
-Direct saves were tested on standalone 2.1.353 and 2.1.354 and the 2.1.355 app bundle on Apple Silicon macOS. The Linux x64 check covers 2.1.352. Later patches show an advisory in `--doctor`. A matching file layout cannot guarantee that the roll calculation is unchanged. Compare `--current` with `/buddy` after an update.
+Direct saves were tested on standalone 2.1.353 and 2.1.354 and the 2.1.355 and 2.1.356 app bundles on Apple Silicon macOS. The Linux x64 check covers 2.1.352. Later patches show an advisory in `--doctor`. A matching file layout cannot guarantee that the roll calculation is unchanged. Compare `--current` with `/buddy` after an update.
 
 [Anthropic’s winter event](https://claude.com/changelog/buddy-is-now-available-in-claude-code) runs through January 3, 2027 UTC for Pro, Max and Ultra accounts. See the [official Buddy guide](https://code.claude.com/docs/en/buddy) for availability and privacy.
 
@@ -74,7 +85,7 @@ Using `npx` or `bunx`? Run `npx buddy-reroll@latest` or `bunx --bun buddy-reroll
 
 ## Winter · save to claude
 
-Run `buddy-reroll --season winter` or `npx buddy-reroll@latest --season winter`. Pick a buddy, check its stats and review the path shown at the confirmation prompt. Choose **Yes** to apply. Choosing **No** leaves the installation untouched. Restart `claude` as usual and select Winter in `/buddy`.
+Run `buddy-reroll --season winter` or `npx buddy-reroll@latest --season winter`. Pick a buddy, check its stats and review the path shown at the confirmation prompt. Press **Y** to apply or **Esc** to go back. Restart `claude` as usual and select Winter in `/buddy`.
 
 ### Preview or apply a roll
 
@@ -106,7 +117,28 @@ On standalone installations, the first save backs up the original executable bes
 
 The tool checks the staged file and runs `--version` again after switching. A failed launch rolls back to the last working file or link. Winter restore returns to the original executable or launcher for this build, even after signing out. Plain `--restore` still restores April.
 
-A Claude Code update can change the active executable. Run `--doctor` and apply your roll again on a supported build. The tool leaves startup hooks disabled and never restores an older build over a new one.
+### Keep the same Winter buddy after Claude updates
+
+Automatic reapplication is **off by default**. Use a global npm or Bun installation, a native `claude → versions/<version>` launcher and a Winter roll already saved directly to that command. Close Claude Code, then run the following commands.
+
+```sh
+buddy-reroll auto on
+buddy-reroll auto status
+```
+
+Open a new interactive Zsh or Bash terminal and launch `claude` normally. The command adds a marked function to `~/.zshrc` or `~/.bashrc`. It leaves existing aliases and functions in charge. The next launch after a compatible update reuses your exact Winter choice, including stats for the same account. Verification and local signing can take several seconds on that launch. An unchanged version skips the binary scan. No background service or network install is needed.
+
+- Only a newer stock build in the enrolled versions directory is eligible. Account changes, a missing Winter hatch, an old startup hook or incompatible layouts prevent an automatic save. A failed check still lets the shell run Claude. Check `buddy-reroll --doctor` if your buddy changes.
+- The local file `~/.buddy-reroll-winter.json` stores the account identifier, Winter choice, enrolled paths and version. A later direct Winter save updates it. Exports, previews and April saves leave it alone. Once a replacement is verified, the tool can retire the previous private macOS copy if its path and contents still match.
+- The effect is shared by all accounts on that launcher. Run `command claude` to skip the pre-launch check once. Absolute paths, other shells and desktop launches also skip the check. If you move Node or the global package, run `auto off` followed by `auto on` again.
+
+```sh
+buddy-reroll auto sync            # Check once in the current shell
+buddy-reroll auto off             # Remove the integration and keep the current roll
+buddy-reroll --season winter --restore  # Turn off auto and restore this build
+```
+
+Open a new terminal after disabling auto. If you use a different launcher layout, keep an export and use `--from-copy` to reapply it manually after an update.
 
 ### Keep a separate copy
 
@@ -160,23 +192,23 @@ npx buddy-reroll@latest --restore
 | `--restore` | Restore the first April seed. Add `--season winter` to restore the original executable. |
 | `--doctor`, `--unhook` | Diagnose your setup or remove the 0.3.x startup command. |
 
-If `--doctor` reports an old binary patch, use a fresh official install to get stock rolls. The tool leaves old executable backups untouched. Automatic patching is retired and `--apply-hook` is inert.
+If `--doctor` reports an old binary patch, use a fresh official install to get stock rolls. The tool leaves old executable backups untouched. The legacy SessionStart command `--apply-hook` is inert. Use `auto off` to remove the new pre-launch function.
 
 Set `CLAUDE_CONFIG_DIR` to select a separate Claude profile or `CLAUDE_BINARY_PATH` to choose the Winter source executable.
 
 ## Development
 
 ```sh
-bun install --frozen-lockfile
+bun install --frozen-lockfile --ignore-scripts --omit=optional
 bun index.js --help
 bun run verify
 ```
 
-Verification runs unit tests, Node and Bun CLI checks with temporary profiles, and a dry run of npm packaging. The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
+Verification builds the terminal UI, tests keyboard input and shell integration, runs Node and Bun CLI checks with temporary profiles, and checks npm packaging. The release bundles the tui runtime with Bun 1.3.14. Only chalk is installed as a runtime dependency. See [third-party notices](https://github.com/grayashh/buddy-reroll/blob/main/THIRD_PARTY_NOTICES.md). The [review notes](https://github.com/grayashh/buddy-reroll/blob/main/REVIEW.md) cover the migration and manual tests.
 
 Running the CI workflow manually also tests the [Linux x64 report](https://github.com/grayashh/buddy-reroll/issues/22) against the official Claude Code 2.1.352 package. It uses a temporary profile to check April preview, save and restore, then checks Winter export, direct save, a second roll and byte-for-byte restoration.
 
-Starting with 0.4.1, GitHub Actions publishes through npm trusted publishing. The release workflow compares the public tarball with the tagged checkout, verifies npm signatures and checks the source commit in the provenance statement. To repeat the check from a release checkout, run `bash scripts/verify-publish.sh` with Node 24, npm 11.19.1 and jq.
+Starting with 0.4.1, GitHub Actions publishes through npm trusted publishing. The release workflow compares the public tarball with the tagged checkout, verifies npm signatures and checks the source commit in the provenance statement. To repeat the check from a release checkout, run the development commands above with Bun 1.3.14, then `bash scripts/verify-publish.sh` with Node 24, npm 11.19.1 and jq.
 
 ## License
 

@@ -60,6 +60,14 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: Bundle the terminal UI from the frozen lockfile
+        run: |
+          bun install --frozen-lockfile --ignore-scripts --omit=optional
+          bun run build:ui
+          node -e 'import("./dist/ui.js")'
       - name: Publish the tagged package using npm trusted publishing
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}

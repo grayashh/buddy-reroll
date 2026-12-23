@@ -17,7 +17,9 @@ jobs:
         with:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile --ignore-scripts --omit=optional
       - run: bun run verify
       - name: Test the official Linux x64 build from issue 22
         if: github.event_name == 'workflow_dispatch'
