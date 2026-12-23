@@ -1,9 +1,19 @@
 # buddy-reroll
 
-Pick a companion for Claude Code’s `/buddy` terminal picker. Choose a species, rarity, eyes, hat, shiny status and stats, or leave any of them to chance.
+Preview and reroll your Claude Code `/buddy` in the terminal. Choose the look, pick the highest and lowest stats, and compare the result with your current buddy before saving.
 
 [![npm](https://img.shields.io/npm/v/buddy-reroll)](https://www.npmjs.com/package/buddy-reroll)
 [![CI](https://github.com/grayashh/buddy-reroll/actions/workflows/ci.yml/badge.svg)](https://github.com/grayashh/buddy-reroll/actions/workflows/ci.yml)
+
+![Winter picker showing the current snow globe beside a live preview of a legendary shiny snowman with snowflake eyes and a snowpile hat](https://raw.githubusercontent.com/grayashh/buddy-reroll/main/docs/winter-preview.png)
+
+**Try it without saving** after opening `/buddy` in Claude Code. Use the arrow keys to change traits and press **Enter** to see the rolled stats.
+
+```sh
+npx buddy-reroll@latest --dry-run
+```
+
+[Quick start](#quick-start) · [Keyboard controls](#keyboard-controls) · [Keep your Winter buddy after updates](#keep-the-same-winter-buddy-after-claude-updates) · [Update the CLI](#updating)
 
 | Season | Available buddies | What changes | Undo |
 |---|---|---|---|
@@ -32,18 +42,32 @@ npx buddy-reroll@latest
 bunx --bun buddy-reroll@latest
 ```
 
-Node and Bun share one [tui](https://github.com/vercel-labs/tui) picker. Use an 80 × 24 terminal for side-by-side **Current** and **Preview** cards. In a smaller terminal (minimum 48 × 18), press **C** to see the current card. The preview follows each change. Dots stand for stats that have yet to be rolled.
+### Keyboard controls
+
+Node and Bun share one [tui](https://github.com/vercel-labs/tui) picker. At 78 columns or wider, **Current** and **Preview** appear side by side. In a narrower terminal (minimum 48 × 18), press **C** to see the current card. The preview follows each change. Dots stand for stats that have yet to be rolled.
 
 | Keys | Action |
 |---|---|
 | Tab | Switch between available seasons. Each keeps its own draft. |
 | ↑ ↓ / ← → | Select a trait / change its value. Choose uncommon or higher for a hat. |
-| Enter | Search, then review the result and destination. Press **Y** to write. |
+| Enter | Search for a match. Press **Enter** again on the result to review the destination. |
+| Y / N | Confirm the save or restore / go back without writing. |
 | R | Roll again with the same traits, even when the current buddy matches. |
 | C / U | Show the current buddy / review a restore when a backup exists. |
 | Esc / Q | Go back or cancel a search / exit without saving. |
 
-Try `buddy-reroll --dry-run` to explore and reroll with writes and restores disabled. The picker starts with your current appearance. Use target flags to leave traits unspecified.
+The picker starts with your current appearance. Use target flags to leave traits unspecified. In `--dry-run` mode you can search and retry, with both saves and restores disabled.
+
+<details>
+<summary>See the snowman’s rolled stats next to the original snow globe</summary>
+
+![Winter dry-run result comparing the snow globe's stats with a shiny snowman that rolled 100 wisdom](https://raw.githubusercontent.com/grayashh/buddy-reroll/main/docs/winter-result.png)
+
+Press **R** to try for different stats with the same traits or **Esc** to edit the traits.
+
+</details>
+
+### Check your installation
 
 For a read-only first look, try these commands.
 
@@ -119,18 +143,22 @@ The tool checks the staged file and runs `--version` again after switching. A fa
 
 ### Keep the same Winter buddy after Claude updates
 
-Automatic reapplication is **off by default**. Use a global npm or Bun installation, a native `claude → versions/<version>` launcher and a Winter roll already saved directly to that command. Close Claude Code, then run the following commands.
+Automatic reapplication is **off by default**. It needs a global npm or Bun installation, a native `claude → versions/<version>` launcher, and a Winter roll already saved directly to that command. If you normally use `npx`, install the CLI once with `npm install -g buddy-reroll@latest`.
+
+Close Claude Code and enable automatic reapplication.
 
 ```sh
 buddy-reroll auto on
 buddy-reroll auto status
 ```
 
-Open a new interactive Zsh or Bash terminal and launch `claude` normally. The command adds a marked function to `~/.zshrc` or `~/.bashrc`. It leaves existing aliases and functions in charge. The next launch after a compatible update reuses your exact Winter choice, including stats for the same account. Verification and local signing can take several seconds on that launch. An unchanged version skips the binary scan. No background service or network install is needed.
+`auto on` adds a marked function to `~/.zshrc` or `~/.bashrc`. **Open a new terminal** that loads that file and launch `claude` normally. An existing `claude` alias or function takes precedence.
+
+The first launch after a compatible update reuses your exact Winter choice, including stats for the same account. Verification and local signing can take several seconds. An unchanged version skips the binary scan. No background service or network install is needed.
 
 - Only a newer stock build in the enrolled versions directory is eligible. Account changes, a missing Winter hatch, an old startup hook or incompatible layouts prevent an automatic save. A failed check still lets the shell run Claude. Check `buddy-reroll --doctor` if your buddy changes.
 - The local file `~/.buddy-reroll-winter.json` stores the account identifier, Winter choice, enrolled paths and version. A later direct Winter save updates it. Exports, previews and April saves leave it alone. Once a replacement is verified, the tool can retire the previous private macOS copy if its path and contents still match.
-- The effect is shared by all accounts on that launcher. Run `command claude` to skip the pre-launch check once. Absolute paths, other shells and desktop launches also skip the check. If you move Node or the global package, run `auto off` followed by `auto on` again.
+- The effect is shared by all accounts on that launcher. Run `command claude` to skip the pre-launch check once. Absolute paths, other shells and desktop launches also skip the check. If you move Node or the global package, run `buddy-reroll auto off` followed by `buddy-reroll auto on` again.
 
 ```sh
 buddy-reroll auto sync            # Check once in the current shell
