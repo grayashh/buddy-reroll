@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/grayashh/buddy-reroll/compare/v0.8.0...v0.8.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* distinguish saved April seeds from selectable buddies ([#31](https://github.com/grayashh/buddy-reroll/issues/31)) ([e94f43b](https://github.com/grayashh/buddy-reroll/commit/e94f43b08c981bcbe8bd5e675842ed7612de6992))
+
 ## [0.8.0](https://github.com/grayashh/buddy-reroll/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
