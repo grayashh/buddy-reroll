@@ -205,7 +205,8 @@ export function createPicker({ seasons, initial, getSeason, dryRun }, finish) {
     const header = seasons.map(s => s === season ? "[" + SEASONS[s].label + "]" : SEASONS[s].label).join("  ");
     line(f, area, 0, (wide ? "✦ buddy-reroll    " : "") + header + (seasons.length > 1 ? "   Tab ↹" : ""), accent);
     if (ctx.unavailable || step === "confirm" || step === "restore") {
-      const message = ctx.unavailable || (step === "restore" ? ctx.restoreLabel + "?" : ctx.notice);
+      const review = season === "april" && ctx.warning ? ctx.notice + " " + ctx.warning : ctx.notice;
+      const message = ctx.unavailable || (step === "restore" ? ctx.restoreLabel + "?" : review);
       const width = Math.min(72, panels.columns);
       const lines = wrap(clean(message), width - 6);
       const modal = center(panels, width, Math.min(panels.rows, lines.length + 8));
@@ -227,18 +228,21 @@ export function createPicker({ seasons, initial, getSeason, dryRun }, finish) {
     const sizes = wide ? [30, -1, -1] : [Math.min(29, area.columns - 22), -1];
     const [left, right, last] = split(panels, "columns", sizes, wide ? 1 : 0);
     controls(f, left, season, ctx.draft, focus, step === "edit");
-    if (wide) card(f, right, "Current", ctx.currentRoll, current);
+    const currentLabel = season === "april" ? "Saved seed" : "Current";
+    if (wide) card(f, right, currentLabel, ctx.currentRoll, current);
     const showCurrent = current && !wide;
     const preview = result ? found.result : ctx.draft;
-    card(f, last ?? right, showCurrent ? "Current" : result ? "Result" : "Preview", showCurrent ? ctx.currentRoll : preview, !current);
+    card(f, last ?? right, showCurrent ? currentLabel : result ? "Result" : "Preview", showCurrent ? ctx.currentRoll : preview, !current);
 
-    const status = step === "search" ? progress : error || (current ? "Current buddy" : result
+    const currentStatus = season === "april" ? ctx.warning || currentLabel : "Current buddy";
+    const status = step === "search" ? progress : error || (current ? currentStatus : result
       ? (dryRun ? "Preview only. Nothing saved." : ctx.direct ? "Review before applying to claude." : "Review before saving.")
       : ctx.warning || (dryRun ? "Preview only" : ctx.direct ? "Winter · claude" : season === "winter" ? "Winter · export" : "April · saved seed"));
     const hint = step === "search" ? "Esc cancel" : current ? "C / Esc back" : result
       ? (dryRun ? "" : "Enter review   ") + "R retry   Esc edit   Q exit"
       : "↑↓ field  ←→ change  Enter search  Esc exit";
-    const more = step === "edit" ? "C current  R reroll" + (ctx.restore && !dryRun ? "  U restore" : "") : "";
+    const more = step === "edit" ? "C current  R reroll" + (ctx.restore && !dryRun ? "  U restore" : "")
+      + (dryRun && ctx.warning ? "  Preview only" : "") : "";
     line(f, area, height + 1, clean(status), error ? f.theme.warning : f.theme.muted);
     line(f, area, height + 2, hint, strong);
     line(f, area, height + 3, more, accent);

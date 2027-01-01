@@ -68,8 +68,11 @@ try {
 
   const diagnosis = cli(["--doctor"]);
   assert.match(diagnosis, /Old SessionStart/);
-  assert.match(diagnosis, /April: saved seed.*Winter source: .*\(2\.1\.352\)/s);
-  assert.match(cli(["--current"]), /turtle.*Winter 2026 \(active\).*snow-globe/s);
+  assert.match(diagnosis, /April: saved seed \(hadCompanion=false\)/);
+  assert.match(diagnosis, /April availability: unverified.*"missed"/);
+  assert.match(diagnosis, /Winter source: .*\(2\.1\.352\)/);
+  assert.match(cli(["--current"]), /April 2026 \(saved seed\).*turtle.*Winter 2026 \(active\).*snow-globe/s);
+  assert.doesNotMatch(cli(["--current", "--season", "winter"]), /missed/);
   assert.match(cli(["--no-shiny", "--dry-run"]), /Already matches/);
   assert.match(cli(["--species", "arctic fox", "--rarity", "legendary", "--no-shiny", "--dry-run"]), /arctic-fox \/ legendary/);
   const occupied = ["--season", "winter", "--species", "yeti", "--output", "./claude-buddy"];
@@ -81,7 +84,7 @@ try {
   assert.equal(readFileSync(join(dir, "claude-buddy"), "utf8"), "keep");
   cli(["--season", "april", "--species", "cat", "--dry-run", "--output", "./claude-buddy"], false);
   assert.match(cli(["--season", "april", "--species", "cat", "--dry-run"]), /cat \//);
-  assert.match(cli(["--from-legacy", "--dry-run"]), /Preview only/);
+  assert.match(cli(["--from-legacy", "--dry-run"]), /Preview only.*"missed"/s);
   cli(["--apply-hook"]);
   cli(["--shiny", "--no-shiny"], false);
   cli(["--shiny=false"], false);
@@ -117,11 +120,23 @@ try {
   cli(["--unhook"]);
   assert.deepEqual(JSON.parse(readFileSync(settings)), {});
   account.active = "april-2026";
+  account.april.hadCompanion = true;
   writeFileSync(collection, JSON.stringify(original));
-  assert.match(cli(["--current", "--season", "april"]), /April 2026 \(active\).*turtle/s);
+  assert.doesNotMatch(cli(["--current", "--season", "april"]), /missed/);
+  delete account.april.hadCompanion;
+  writeFileSync(collection, JSON.stringify(original));
+  assert.match(cli(["--doctor"]), /hadCompanion=unknown.*"missed"/s);
+  account.april.hadCompanion = false;
+  writeFileSync(collection, JSON.stringify(original));
+  const april = cli(["--current", "--season", "april"]);
+  assert.match(april, /April 2026 \(saved seed, marked active\).*turtle/s);
+  assert.match(april, /won't unlock a "missed" card/);
   assert.match(cli(["--species", "penguin", "--hat", "tinyduck", "--dry-run"]), /penguin .*hat:tinyduck/s);
   assert.equal(readFileSync(collection, "utf8"), JSON.stringify(original));
-  cli(["--season", "april", "--species", "dragon", "--shiny", "--peak", "wisdom", "--dump", "chaos"]);
+  const saved = cli(["--season", "april", "--species", "dragon", "--shiny", "--peak", "wisdom", "--dump", "chaos"]);
+  assert.match(saved, /April seed saved/);
+  assert.match(saved, /"missed"/);
+  assert.equal(JSON.parse(readFileSync(collection)).accounts["test-user"].april.hadCompanion, false);
   assert.match(cli(["--current", "--season", "april"]), /dragon.*shiny/s);
   cli(["--from-legacy"]);
   cli(["--restore"]);
