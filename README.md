@@ -18,7 +18,7 @@ npx buddy-reroll@latest --dry-run
 | Season | Available buddies | What changes | Undo |
 |---|---|---|---|
 | **Winter 2026** | 26 species, including arctic fox, snowy owl and yeti | Saves to `claude` after confirmation, or exports a copy with `--output` | Run `npx buddy-reroll@latest --season winter --restore` |
-| **April 2026** | 18 species, including dragon, cat and capybara | Updates an existing April seed | Run `npx buddy-reroll@latest --restore` |
+| **April 2026** | 18 species, including dragon, cat and capybara | Updates an existing seed. Cards marked **missed** stay locked. | Run `npx buddy-reroll@latest --restore` |
 
 This unofficial tool works locally. It leaves web and desktop buddies and account eligibility unchanged.
 
@@ -181,7 +181,9 @@ Direct saves require a user-owned standalone executable on macOS or Linux, or th
 
 ## April · save or restore a buddy
 
-Run `npx buddy-reroll@latest --current --season april` to check the saved card. April works with a valid `april.seed` even when `hadCompanion` is `false` and only Winter appears in `hatches`. Leave that flag alone. The tool preserves your active season and never creates a missing April seed.
+**Check April in Claude Code's `/buddy` before saving.** If the card says **missed**, changing its seed won't unlock it. Use `npx buddy-reroll@latest --current --season april` to preview the saved seed or `npx buddy-reroll@latest --doctor` to inspect the collection.
+
+If you can already select April, a valid `april.seed` works even with `hadCompanion: false` and only a Winter hatch. [Issue #22](https://github.com/grayashh/buddy-reroll/issues/22#issuecomment-8178688462) reports that a card can also be marked **missed** with that same flag and a saved active season of April. The tool leaves the flag and active season alone and never creates a missing seed.
 
 To recover a 0.3.x buddy, use the original account and its saved `.buddy-reroll.json`. Check the preview before importing. The import reproduces the legacy Bun/wyhash roll. Older Node/FNV rolls can differ.
 

@@ -6,7 +6,7 @@ import { createInterface } from "node:readline/promises";
 import chalk from "chalk";
 import { renderSprite, colorizeSprite, RARITY_STARS, RARITY_COLORS } from "./sprites.js";
 import { SEASONS, RARITIES, RARITY_LABELS, STAT_NAMES, fnv1a, matches, rollFromSeed, validateTarget } from "./lib/companion.js";
-import { getDoctorReport, legacyWarning } from "./lib/doctor.js";
+import { aprilNotice, getDoctorReport, legacyWarning } from "./lib/doctor.js";
 import { parallelBruteForce } from "./lib/finder.js";
 import { formatProgress } from "./lib/estimator.js";
 import { removeHook, readStoredSalt } from "./lib/hooks.js";
@@ -86,7 +86,7 @@ function current(profile, season) {
     throw new Error(season === "april" ? NO_APRIL_SEED : "Hatch your Winter buddy with /buddy first.");
   }
   const source = season === "winter" ? inspectWinter() : null;
-  const notice = source && winterBuildNotice(source.version);
+  const notice = source ? winterBuildNotice(source.version) : aprilNotice(profile);
   const seed = source ? fnv1a(profile.accountId + source.salt) : profile.account.april.seed;
   return { source, roll: rollFromSeed(seed, season), notice };
 }
@@ -172,7 +172,11 @@ async function main() {
     for (const key of args.season ? [args.season] : available) {
       const { roll, source, notice } = current(profile, key);
       if (notice) console.warn(`⚠ ${notice}`);
-      console.log(`\n  ${SEASONS[key].label}${profile.active === key ? " (active)" : ""}\n${formatCompanionCard(roll)}`);
+      const active = profile.active === key;
+      const labels = key === "april" ? ["saved seed"] : [];
+      if (active) labels.push(key === "april" ? "marked active" : "active");
+      const suffix = labels.length ? ` (${labels.join(", ")})` : "";
+      console.log(`\n  ${SEASONS[key].label}${suffix}\n${formatCompanionCard(roll)}`);
       if (source?.legacyPatch) console.warn("⚠ Detected a legacy-patched Claude executable.");
     }
     return;
@@ -180,7 +184,7 @@ async function main() {
 
   const restoreApril = () => {
     const seed = saveApril(profile, undefined, { restore: true });
-    return { result: rollFromSeed(seed, "april"), message: "Restored April. Restart Claude Code and open /buddy." };
+    return { result: rollFromSeed(seed, "april"), message: "Restored the original April seed. Restart Claude Code and check /buddy." };
   };
   if (args.restore) {
     const restored = restoreApril();
@@ -214,7 +218,7 @@ async function main() {
         return `Winter copy saved to ${dest}. Launch that file and open /buddy. Keep using the original claude for the original roll.`;
       }
       saveApril(profile, found.seed);
-      return "April saved. Restart Claude Code and select April in /buddy.";
+      return "April seed saved. Restart Claude Code and check the April card in /buddy.";
     }
     async function search(selection, progress, signal) {
       validateTarget(selection, season);
@@ -244,8 +248,8 @@ async function main() {
   const season = args.season ?? (legacy ? "april" : profile.active);
   if (!season) throw new Error("No active buddy. Choose --season april or winter after hatching.");
   validateTarget(target, season);
-  const { currentRoll: roll, table, source, output, direct, notice, warning: buildWarning, search, apply } = context(season);
-  if (buildWarning) console.warn(`⚠ ${buildWarning}`);
+  const { currentRoll: roll, table, source, output, direct, notice, warning: seasonWarning, search, apply } = context(season);
+  if (seasonWarning) console.warn(`⚠ ${seasonWarning}`);
   if (direct && !args.apply && !process.stdin.isTTY) {
     throw new Error("Use --apply to update the installed claude, --output <file> for a copy or --dry-run to preview.");
   }
